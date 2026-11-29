@@ -104,3 +104,23 @@ test('failed reminder read keeps unread count and explicit retry marks only that
 test('missing reminder item produces unavailable state without opening an editor',async()=>{
  const f=fixture(),navigate=vi.fn();render(<AcademicReminderProvider api={f.api}><NotificationBell checkItem={async()=>false} onViewItem={navigate}/></AcademicReminderProvider>);await bell();fireEvent.click(await screen.findByRole('button',{name:/^Exam 1CSE/}));await screen.findByText('This academic item is no longer available.');expect(screen.getByRole('button',{name:'View item'})).toBeDisabled();expect(navigate).not.toHaveBeenCalled()
 })
+
+test('email opt-in is shown only when supported, saves explicitly, and can be turned off',async()=>{
+ const f=fixture();let prefs={...defaultReminderSettings,email_enabled:false}
+ vi.mocked(f.api.settings).mockImplementation(async()=>prefs)
+ vi.mocked(f.api.saveSettings).mockImplementation(async value=>{prefs={...value,email_enabled:value.email_enabled??false};return prefs})
+ render(view(f.api));await bell();await waitFor(()=>expect(screen.getByRole('button',{name:'Reminder settings'})).toBeEnabled())
+ fireEvent.click(screen.getByRole('button',{name:'Reminder settings'}))
+ const checkbox=screen.getByRole('checkbox',{name:'Email me academic reminders'})
+ expect(checkbox).not.toBeChecked();fireEvent.click(checkbox);expect(f.api.saveSettings).not.toHaveBeenCalled()
+ fireEvent.click(screen.getByRole('button',{name:'Save settings'}))
+ await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+ expect(f.api.saveSettings).toHaveBeenLastCalledWith(expect.objectContaining({email_enabled:true}))
+ await bell();fireEvent.click(screen.getByRole('button',{name:'Reminder settings'}))
+ expect(screen.getByRole('checkbox',{name:'Email me academic reminders'})).toBeChecked()
+ fireEvent.click(screen.getByRole('checkbox',{name:'Email me academic reminders'}));fireEvent.click(screen.getByRole('button',{name:'Save settings'}))
+ await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+ expect(f.api.saveSettings).toHaveBeenLastCalledWith(expect.objectContaining({email_enabled:false}))
+ expect(parseSettings({...defaultReminderSettings,email_enabled:true})).toHaveProperty('email_enabled',true)
+ expect(()=>parseSettings({...defaultReminderSettings,email_enabled:'yes'})).toThrow()
+})

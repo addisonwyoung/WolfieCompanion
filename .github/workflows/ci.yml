@@ -7,6 +7,18 @@ on:
     branches: [main]
 
 jobs:
+  reminder-email:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Check and test reminder email function
+        run: |
+          deno check supabase/functions/academic-reminder-email/index.ts
+          deno test supabase/functions/academic-reminder-email/worker.test.ts
+
   client:
     runs-on: ubuntu-latest
 

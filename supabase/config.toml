@@ -1,0 +1,6 @@
+project_id = "wolfie-companion"
+
+# The function checks its own high-entropy scheduler secret before any database work.
+# Students cannot invoke the worker using their normal session token.
+[functions.academic-reminder-email]
+verify_jwt = false

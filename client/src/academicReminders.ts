@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { ItemType } from './academicItems'
 export const reminderOffsets = ['week', 'three_days', 'day', 'three_hours'] as const
 export type ReminderOffset = typeof reminderOffsets[number]
-export type ReminderSettings = { enabled: boolean } & Record<ItemType, ReminderOffset[]>
+export type ReminderSettings = { enabled: boolean; email_enabled?: boolean } & Record<ItemType, ReminderOffset[]>
 export const defaultReminderSettings: ReminderSettings = { enabled: true, assignment: ['day'], quiz: ['day'], exam: ['week', 'day'], project: ['week', 'day'] }
 export const offsetLabel = (key: ReminderOffset, timed = true) => ({ week: timed ? '1 week before' : '7 days before at 9 AM', three_days: timed ? '3 days before' : '3 days before at 9 AM', day: timed ? '24 hours before' : 'Day before at 9 AM', three_hours: '3 hours before' })[key]
 export interface AcademicReminder { id: string; item_id: string; title: string; course_code: string; item_type: ItemType; offset_key: ReminderOffset; due_at: string; delivered_at: string; read_at: string | null; deadline_date: string; deadline_time: string | null }
@@ -21,7 +21,7 @@ const uuid = (v: unknown): v is string => typeof v === 'string' && /^[a-f0-9]{8}
 const object = (v: unknown): Record<string, unknown> => { if (!v || typeof v !== 'object' || Array.isArray(v)) throw Error('Invalid reminder response'); return v as Record<string, unknown> }
 const date = (v: unknown): v is string => typeof v === 'string' && Number.isFinite(Date.parse(v))
 export function parseOffsets(v: unknown): ReminderOffset[] { if (!Array.isArray(v) || v.length > 4 || v.some(k => !reminderOffsets.includes(k)) || new Set(v).size !== v.length) throw Error('Choose valid, distinct reminder times.'); return reminderOffsets.filter(k => v.includes(k)) }
-export function parseSettings(v: unknown): ReminderSettings { const r = object(v); if (typeof r.enabled !== 'boolean') throw Error('Invalid reminder settings'); return { enabled: r.enabled, assignment: parseOffsets(r.assignment), exam: parseOffsets(r.exam), quiz: parseOffsets(r.quiz), project: parseOffsets(r.project) } }
+export function parseSettings(v: unknown): ReminderSettings { const r = object(v); if (typeof r.enabled !== 'boolean' || (r.email_enabled !== undefined && typeof r.email_enabled !== 'boolean')) throw Error('Invalid reminder settings'); return { enabled: r.enabled, ...(typeof r.email_enabled === 'boolean' ? { email_enabled: r.email_enabled } : {}), assignment: parseOffsets(r.assignment), exam: parseOffsets(r.exam), quiz: parseOffsets(r.quiz), project: parseOffsets(r.project) } }
 export function parseReminder(v: unknown): AcademicReminder {
  const r = object(v)
  if (!uuid(r.id) || !uuid(r.item_id) || typeof r.title !== 'string' || !r.title.trim() || typeof r.course_code !== 'string' || !/^[A-Z]{2,4} [0-9]{3}$/.test(r.course_code) || !['assignment','exam','quiz','project'].includes(String(r.item_type)) || !reminderOffsets.includes(r.offset_key as ReminderOffset) || !date(r.due_at) || !date(r.delivered_at) || !(r.read_at === null || date(r.read_at)) || typeof r.deadline_date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(r.deadline_date) || !(r.deadline_time === null || typeof r.deadline_time === 'string' && /^\d{2}:\d{2}:\d{2}(\.\d+)?$/.test(r.deadline_time))) throw Error('Invalid reminder response')

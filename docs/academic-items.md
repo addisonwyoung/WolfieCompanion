@@ -12,7 +12,7 @@ To remove an individual item, use **Actions > Delete**. A styled modal identifie
 
 Sign-out, session loss, and account replacement immediately clear private drafts, dialogs, and menus without a discard prompt, including when a request is pending. Old responses cannot populate the new workspace. Background navigation and Sign out cannot be activated while a modal is open; external authentication events still tear it down safely. Drafts are not saved to localStorage or URLs and are lost on reload.
 
-Dates and times use **America/New_York**, regardless of your browser's time zone. Leaving time blank stores no time: an October 21 item stays due throughout October 21 and becomes overdue on October 22. Clearing an existing time restores this behavior. Timed entries become overdue after their campus wall time passes. Standard time-zone formatting handles seasonal offsets; repeated/skipped DST transition-hour comparisons have no custom disambiguation in this MVP. Indicators refresh while open and on return. These labels are in-app reminders; no email or background notification is sent.
+Dates and times use **America/New_York**, regardless of your browser's time zone. Leaving time blank stores no time: an October 21 item stays due throughout October 21 and becomes overdue on October 22. Clearing an existing time restores this behavior. Timed entries become overdue after their campus wall time passes. Standard time-zone formatting handles seasonal offsets; repeated/skipped DST transition-hour comparisons have no custom disambiguation in this MVP. Indicators refresh while open and on return. These labels appear in the app. Optional email delivery uses the separate setup below.
 
 Items are private to their eligible owner, including when classmates share the course. Course references use the saved planner course UUID, retained as `databaseId`; the existing code-derived `id` still drives course selection. Planner choices come from active current-term dashboard memberships. After explicit confirmation, removing the last active membership for a planner course permanently deletes its academic items; reminder occurrences for those items are removed by the database cascade. If another active current-term membership uses the same planner course, its items and reminders stay. The compatibility `user_courses` row remains as a private historical anchor, but is no longer offered as a planner choice. Whole-account cleanup is separate; do not rely on cascades for deleting accounts.
 
@@ -97,7 +97,7 @@ Timed reminders subtract 168/72/24/3 elapsed hours from the America/New_York dea
 
 The bell badge counts unread, uncleared delivered notifications across all pages. Opening the dropdown does not mark them read. Select a reminder for details; only that entry is marked read after confirmation. **View item** opens the current authorized item in the existing editor even outside retained filters/month. Read entries remain until cleared. **Clear** and **Clear all** persist dismissal without completing/deleting coursework; Clear all covers unloaded pages through a captured server boundary and retries keep that boundary so later arrivals survive. Errors retain context and provide retry. The dropdown closes with Escape/outside click; details/settings use the existing native modal/focus behavior.
 
-Delivery is **in-app only**: the eligible visible workspace reconciles server time on entry/focus/online and every 30 seconds, even without opening the planner. Hidden/unmounted views stop polling. Nothing runs continuously while the app is closed; no email/push alerts or permission prompts are sent. On return, only the latest crossed reminder per still-pending/non-overdue item is newly delivered; older crossed thresholds are skipped. Already delivered reminders remain until cleared or the item is completed/deleted/rescheduled. Creating an item late, enabling settings late or applying the migration never backfills past thresholds.
+Without the optional email worker below, delivery is **in-app only**: the eligible visible workspace reconciles server time on entry/focus/online and every 30 seconds, even without opening the planner. Hidden/unmounted views stop polling. Nothing runs continuously while the app is closed; no email/push alerts or permission prompts are sent. On return, only the latest crossed reminder per still-pending/non-overdue item is newly delivered; older crossed thresholds are skipped. Already delivered reminders remain until cleared or the item is completed/deleted/rescheduled. Creating an item late, enabling settings late or applying the migration never backfills past thresholds.
 
 ### Reminder deployment and rollback
 
@@ -114,3 +114,87 @@ Manual hosted acceptance remains pending until the owner performs it: with two e
 With disposable localhost PostgreSQL on port 55461 and the prerequisite migrations installed, run `supabase/tests/academic_reminders.sql` through `psql -v ON_ERROR_STOP=1` and `python3 supabase/tests/academic_reminders_concurrency.py` from the project root. The latter is hardcoded to that localhost database and creates/cleans synthetic accounts; it does not accept hosted connection URLs. The SQL suite rolls back synthetic data and uses privileged test-only timestamp changes instead of accepting a client-controlled production clock.
 
 Run `npm --prefix client test -- test/academicReminders.test.tsx` for focused reminder coverage. `node client/test/reminder-browser.mjs` uses installed Chrome, loopback Vite on port 5178 and test-only synthetic localStorage data; it checks 375px/1280px arrival, settings, pagination, read/reload, details/editor, deadline edits, bounded clear retry and account teardown. Production notification state is stored in PostgreSQL, not this test storage. Screenshots and clock fixtures establish UI behavior, not live Google/Supabase provider acceptance. See the change's verification record for actual results and existing baseline regression failures.
+
+
+### Optional email reminders
+
+The optional Brevo integration delivers to the signed-in student's verified Stony Brook
+Google email while the app is closed. Students enable **Notifications → Reminder settings →
+Email me academic reminders** and save. It defaults off. Phone alerts depend on the student's
+mail app settings; this does not send SMS or native push notifications.
+
+Deploy in this order:
+
+1. Review and run `supabase/migrations/202611290001_academic_reminder_email.sql`
+   in the existing project's SQL Editor. It preserves existing in-app behavior, adds opt-in
+   and private delivery tracking, and sends nothing on its own. Never run test/bootstrap SQL
+   on a hosted project.
+2. In **Edge Functions → Secrets**, set `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`,
+   `BREVO_SENDER_NAME=Wolfie Companion`, and `REMINDER_CRON_SECRET` (a random string
+   of at least 32 characters; generate locally with `openssl rand -hex 32`). Start with
+   `REMINDER_EMAIL_ENABLED=0`. Supabase supplies `SUPABASE_URL` and
+   `SUPABASE_SERVICE_ROLE_KEY` to the function automatically. Brevo's sender must be verified;
+   free-provider senders can have deliverability limitations.
+3. Deploy from the repository root with the Supabase CLI:
+
+   ```sh
+   npx supabase login
+   npx supabase functions deploy academic-reminder-email --project-ref YOUR_PROJECT_REF
+   ```
+
+   `supabase/config.toml` disables gateway JWT checks **only for this function** because
+   the handler verifies `X-Reminder-Secret` before any database or email call. Do not remove
+   that handler check. If deploying through the dashboard editor instead, include both
+   `index.ts` and `worker.ts` and configure that function's JWT verification to match.
+4. Enable **pg_cron**, **pg_net**, and **Vault** in Supabase. Add Vault secrets named
+   `reminder_project_url` (the existing Supabase HTTPS project URL, without a trailing slash)
+   and `reminder_cron_secret` (the identical value used for `REMINDER_CRON_SECRET`).
+   These are separate from Edge Function secrets.
+5. Review/run `supabase/setup/academic-reminder-email-cron.sql` in SQL Editor. It schedules
+   one call per minute and reads the scheduler token from Vault. No provider key or service
+   key is included in the cron command. Push the client changes to deploy the opt-in UI.
+6. For the initial test, keep other users opted out. Change the Edge secret
+   `REMINDER_EMAIL_ENABLED=1`, then enable email for your account. Create a disposable
+   **timed** academic item due **3 hours and approximately 5 minutes from now in New York**,
+   with only **3 hours before** selected. Close the app. After the reminder time, inspect
+   the email inbox and Spam, Brevo transactional logs, Supabase function logs, and Cron history.
+   Verify completion/deletion/opt-out suppress future sends. Do not modify production clocks
+   or synthetic occurrence timestamps for acceptance testing.
+
+Limits and recovery:
+
+- Five emails maximum per worker invocation; 250 reserved attempts total and 20 per student
+  per UTC day, including retries. Other Brevo integrations can consume the same account quota.
+- Only future thresholds after opt-in qualify. Missed reminders older than one hour and
+  coursework already overdue/completed/deleted are not emailed. The worker shares the existing
+  New York/DST reminder calculation and latest-threshold catch-up behavior with the bell.
+- The database leases each occurrence. Immediately before sending, eligibility, opt-in,
+  completion and current item revision are checked again. A send already accepted by Brevo
+  cannot be recalled if the student changes settings afterward.
+- Retries retain the occurrence UUID as the provider idempotency key. There are at most three
+  attempts within ten minutes of the first attempt. Unresolved old attempts become `uncertain`
+  rather than replaying after provider deduplication expires. Permanent provider errors become
+  `failed`. `sent`/`accepted_at` mean Brevo accepted the email, not inbox delivery.
+- Delivery state is in `private.academic_reminder_email_outbox`. Only trusted administration
+  can inspect it. Function responses contain counts rather than addresses or coursework.
+- Pause all email immediately by setting `REMINDER_EMAIL_ENABLED=0`. Stop the schedule with
+  `select cron.unschedule('academic-reminder-email');`. Keep existing tables/history.
+- Pushing `main` still deploys Vercel/Render. **Supabase functions, migrations, secrets and Cron
+  require their own deployment/configuration**; they are not published by that push.
+
+Local checks:
+
+```sh
+deno check supabase/functions/academic-reminder-email/index.ts
+deno test supabase/functions/academic-reminder-email/worker.test.ts
+npm --prefix client test -- --run test/academicReminders.test.tsx
+```
+
+Apply `supabase/tests/academic_reminder_email.sql` and the existing reminder SQL tests only
+on a disposable local PostgreSQL database with prerequisite migrations. Offline checks use
+mock provider requests; hosted email acceptance remains a separate required test.
+
+References: [Supabase scheduled functions](https://supabase.com/docs/guides/functions/schedule-functions),
+[Edge secrets](https://supabase.com/docs/guides/functions/secrets),
+[Brevo email API](https://developers.brevo.com/reference/send-transac-email),
+[Brevo idempotency](https://developers.brevo.com/docs/heterogenous-versions-batch-emails).
