@@ -51,7 +51,7 @@ test('calendar deadlines never shift dates; instants use campus time across DST'
 test.each(['19:03:42', '19:03:42.123456'])('minute input preserves stored %s on unrelated edits and explicitly replaces time', async storedTime => {
   const initial: AcademicInput = { user_course_id: '10000000-0000-0000-0000-000000000021', title: 'Exam', type: 'exam', due_date: '2026-11-16', due_time: storedTime, notes: null, location: null, completed_at: null }
   const save = vi.fn(async () => true)
-  render(<AcademicItemDialog initial={initial} editing courses={[{ id: 'course', databaseId: initial.user_course_id, code: 'CSE 310' }]} busy={false} saveError={null} onClose={vi.fn()} onSave={save} />)
+  render(<AcademicItemDialog initial={initial} editing courses={[{ id: 'course', databaseId: initial.user_course_id, code: 'CSE 310', verificationStatus: 'verified' }]} busy={false} saveError={null} onClose={vi.fn()} onSave={save} />)
   const input = screen.getByLabelText('Time (optional)')
   expect(input).toHaveValue('19:03')
   expect(input).toHaveAttribute('step', '60')

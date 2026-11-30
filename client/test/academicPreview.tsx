@@ -6,7 +6,7 @@ import type { AcademicApi, AcademicItem } from '../src/academicItems'
 import '../src/index.css'
 import '../src/App.css'
 
-const course = { id: 'cse-310', databaseId: '10000000-0000-0000-0000-000000000021', code: 'CSE 310' }
+const course = { id: 'cse-310', databaseId: '10000000-0000-0000-0000-000000000021', code: 'CSE 310', verificationStatus: 'verified' }
 type Mode = 'ok' | 'fail' | 'wait'
 const control = {
   saveMode: 'ok' as Mode, deleteMode: 'ok' as Mode,

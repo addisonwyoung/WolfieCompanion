@@ -75,9 +75,12 @@ function plannerCoursesFromEnrollments(rows: CurrentEnrollment[]): SavedCourse[]
     if (!row.legacy_course_id) continue
     let course = courses.get(row.legacy_course_id)
     if (!course) {
-      course = { id: row.code.toLowerCase().replace(' ', '-'), databaseId: row.legacy_course_id, code: row.code, sections: [] }
+      course = { id: row.code.toLowerCase().replace(' ', '-'), databaseId: row.legacy_course_id, code: row.code, sections: [], verificationStatus: row.verification_status }
       courses.set(row.legacy_course_id, course)
     }
+    // The planner course groups section enrollments under one legacy course
+    // record. Keep it unavailable until every current section is verified.
+    if (row.verification_status !== 'verified') course.verificationStatus = row.verification_status
     if (row.section && !course.sections?.includes(row.section)) course.sections = [...(course.sections ?? []), row.section].sort()
   }
   return [...courses.values()]

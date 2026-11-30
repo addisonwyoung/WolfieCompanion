@@ -21,6 +21,7 @@ export default function AcademicPlanner({ api, courses, onAddCourses, active = t
 }) {
   const state = useAcademicItems(api)
   const reminders=useAcademicReminders()
+  const verifiedCourses = courses.filter(saved => saved.verificationStatus === 'verified')
   const consumedTarget=useRef('')
   const [targetError,setTargetError]=useState('')
   const [targetRetry,setTargetRetry]=useState(0)
@@ -84,7 +85,8 @@ export default function AcademicPlanner({ api, courses, onAddCourses, active = t
     fallback?.focus()
   }, [modal, state.busy, state.items, focusAttempt, active, view, selectedDay])
 
-  const matching = state.items.filter(item => (!course || item.user_course_id === course) && (!type || item.type === type))
+  const courseFilter = verifiedCourses.some(saved => saved.databaseId === course) ? course : ''
+  const matching = state.items.filter(item => (!courseFilter || item.user_course_id === courseFilter) && (!type || item.type === type))
   const calendarItems = matching.filter(item => calendarStatus === 'all' || !!item.completed_at === (calendarStatus === 'completed'))
   const filtered = matching.filter(item => !!item.completed_at === completed).sort(compareItems)
   const groups = completed ? ['Completed'] as const : ['Overdue', 'Today', 'Upcoming'] as const
@@ -99,7 +101,7 @@ export default function AcademicPlanner({ api, courses, onAddCourses, active = t
   function openEdit(item?: AcademicItem, trigger: HTMLElement | null = addButton.current) {
     if (state.busy || modal) return
     opener.current = trigger; setMenuId(null)
-    setModal({ kind: 'edit', item, initial: item ? { ...item } : empty(course || courses[0]?.databaseId || '') })
+    setModal({ kind: 'edit', item, initial: item ? { ...item } : empty(course || verifiedCourses[0]?.databaseId || '') })
   }
   function close() { focusRequest.current = { target: opener.current }; setModal(null) }
   useEffect(()=>{
@@ -116,8 +118,9 @@ export default function AcademicPlanner({ api, courses, onAddCourses, active = t
   }
   return <section ref={section} className="academic-items" aria-labelledby="academic-heading">
     <>{targetError&&<p role="alert">{targetError}<button onClick={()=>setTargetRetry(n=>n+1)}>Retry item</button></p>}</><div className="academic-intro"><div><p className="eyebrow">YOUR COURSEWORK, IN ONE PLACE</p><h1 id="academic-heading" tabIndex={-1} ref={heading}>Assignments &amp; Exams</h1><p className="muted">A little clarity for what’s coming up.</p></div>
-      {!!courses.length && <button ref={addButton} className="primary" disabled={state.busy || state.status !== 'success'} onClick={() => openEdit()}><span aria-hidden="true">+ </span>Add item</button>}
+      {!!courses.length && <button ref={addButton} className="primary" disabled={state.busy || state.status !== 'success' || !verifiedCourses.length} onClick={() => openEdit()}><span aria-hidden="true">+ </span>Add item</button>}
     </div>
+    {!!courses.length && !verifiedCourses.length && <p className="field-help">Verify a saved course before adding assignments, exams, or reminders.</p>}
     <div className="academic-view-tabs" role="tablist" aria-label="Academic item view">{(['agenda', 'calendar'] as const).map((tab, index) => <button key={tab} role="tab" id={`${tabId}-${tab}-tab`} aria-controls={`${tabId}-${tab}-panel`} aria-selected={view === tab} tabIndex={view === tab ? 0 : -1} onClick={() => changeView(tab)} onKeyDown={event => {
       const next = event.key === 'Home' ? 0 : event.key === 'End' ? 1 : event.key === 'ArrowRight' || event.key === 'ArrowLeft' ? 1 - index : null
       if (next === null) return
@@ -126,7 +129,7 @@ export default function AcademicPlanner({ api, courses, onAddCourses, active = t
       buttons?.[next].focus()
     }}>{tab === 'agenda' ? 'Agenda' : 'Calendar'}</button>)}</div>
     {!courses.length ? <div className="panel empty-state"><p>Add a saved course before planning academic items.</p><button onClick={onAddCourses}>Add courses</button></div> : <div className="academic-filters">
-      <label>Course<select aria-label="Filter by course" value={course} onChange={event => setCourse(event.target.value)}><option value="">All saved courses</option>{courses.map(saved => <option key={saved.databaseId} value={saved.databaseId}>{saved.code}</option>)}</select></label>
+      <label>Course<select aria-label="Filter by course" value={courseFilter} onChange={event => setCourse(event.target.value)}><option value="">All courses</option>{verifiedCourses.map(saved => <option key={saved.databaseId} value={saved.databaseId}>{saved.code}</option>)}</select></label>
       <label>Type<select aria-label="Filter by type" value={type} onChange={event => setType(event.target.value)}><option value="">All types</option>{itemTypes.map(itemType => <option key={itemType} value={itemType}>{itemType[0].toUpperCase() + itemType.slice(1)}</option>)}</select></label>
       {view === 'calendar' ? <label>Status<select aria-label="Calendar completion status" value={calendarStatus} onChange={event => setCalendarStatus(event.target.value)}><option value="all">All statuses</option><option value="pending">Pending</option><option value="completed">Completed</option></select></label> : <div className="academic-status-filter" aria-label="Completion status"><button aria-pressed={!completed} onClick={() => setCompleted(false)}>Pending</button><button aria-pressed={completed} onClick={() => setCompleted(true)}>Completed</button></div>}
     </div>}

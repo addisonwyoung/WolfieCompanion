@@ -14,7 +14,7 @@ import type { AcademicApi, AcademicItem } from '../src/academicItems'
 const uid=(n:number)=>`d0000000-0000-0000-0000-${String(n).padStart(12,'0')}`
 const note=(n=1):AcademicReminder=>({id:uid(n),item_id:uid(100+n),title:`Exam ${n}`,course_code:'CSE 416',item_type:'exam',offset_key:'day',due_at:'2026-10-28T16:00:00Z',delivered_at:new Date(Date.UTC(2026,9,28,16,0,n)).toISOString(),read_at:null,deadline_date:'2026-10-29',deadline_time:'12:00:00'})
 const item:AcademicItem={id:uid(101),user_course_id:uid(900),title:'Exam 1',type:'exam',due_date:'2026-10-29',due_time:'12:00',completed_at:null,location:null,notes:null,reminder_offsets:null}
-const courses=[{id:'course',databaseId:uid(900),code:'CSE 416',sections:[]}] as never
+const courses=[{id:'course',databaseId:uid(900),code:'CSE 416',sections:[],verificationStatus:'verified'}] as never
 function deferred<T>(){let resolve!:(v:T)=>void;let reject!:(e:Error)=>void;const promise=new Promise<T>((a,b)=>{resolve=a;reject=b});return {promise,resolve,reject}}
 function fixture(count=1){let rows=Array.from({length:count},(_,i)=>note(i+1)),settings:ReminderSettings=structuredClone(defaultReminderSettings),bound=0
  const order=new Map(rows.map((r,i)=>[r.id,i+1]))

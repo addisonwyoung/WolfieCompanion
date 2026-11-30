@@ -12,7 +12,7 @@ import '../src/index.css'
 import '../src/App.css'
 const uid=(n:number)=>`f0000000-0000-0000-0000-${String(n).padStart(12,'0')}`
 type Store={rows:(AcademicReminder&{order:number})[];settings:ReminderSettings;items:AcademicItem[];next:number}
-const courses=[{id:'course',databaseId:uid(900),code:'CSE 416',sections:[]}] as unknown as SavedCourse[]
+const courses=[{id:'course',databaseId:uid(900),code:'CSE 416',sections:[],verificationStatus:'verified'}] as unknown as SavedCourse[]
 function initial():Store{return {rows:[],settings:structuredClone(defaultReminderSettings),next:1,items:[{id:uid(101),user_course_id:uid(900),title:'Exam on distributed systems',type:'exam',due_date:'2026-11-10',due_time:'17:00',notes:null,location:null,completed_at:null,reminder_offsets:null}]}}
 function read(account:string):Store{return JSON.parse(localStorage.getItem(`reminder-fixture-${account}`)??JSON.stringify(initial()))}
 function write(account:string,data:Store){localStorage.setItem(`reminder-fixture-${account}`,JSON.stringify(data))}
