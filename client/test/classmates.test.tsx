@@ -89,7 +89,7 @@ test('cards display name and major only, with separate accessible states and vis
   expect(screen.queryByText('Interests')).not.toBeInTheDocument()
   expect(screen.queryByText(/fictional/i)).not.toBeInTheDocument()
   expect(screen.getByText(/Your name and major are visible/)).toHaveTextContent('You choose whether to share')
-  expect(screen.getByText(/Your name and major are visible/)).toHaveTextContent('self-reported')
+  expect(screen.getByText(/Your name and major are visible/)).toHaveTextContent('Optional details stay private until shared.')
   rerender(<CourseBrowser {...props} roster={{ status: 'loading', classmates: [] }} />)
   expect(screen.getByRole('status')).toHaveTextContent('Loading classmates')
   expect(screen.queryByText('Real Peer')).not.toBeInTheDocument()
