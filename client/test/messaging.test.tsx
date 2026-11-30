@@ -79,7 +79,7 @@ test('text UI persists confirmed rows across close, renders literal markup, and 
  fireEvent.keyDown(input,{key:'Enter',isComposing:true});expect(store.api.send).not.toHaveBeenCalled()
  fireEvent.keyDown(input,{key:'Enter'});await waitFor(()=>expect(input).toHaveValue(''))
  expect(document.querySelector('.dm-message p')).toHaveTextContent('<img src=x onerror=alert(1)>');expect(document.querySelector('.dm-message img')).toBeNull()
- expect(document.querySelector('.dm-message time')).toHaveTextContent(new Date('2026-10-23T20:00:00Z').toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}))
+ expect(document.querySelector('.dm-message-content time')).toHaveTextContent(new Date('2026-10-23T20:00:00Z').toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}))
  fireEvent.change(input,{target:{value:'Second'}});fireEvent.keyDown(input,{key:'Enter',metaKey:true});await waitFor(()=>expect(store.rows).toHaveLength(2))
  fireEvent.change(input,{target:{value:'Unsent'}});fireEvent.click(screen.getByRole('button',{name:'Back to conversations'}))
  fireEvent.click(await screen.findByRole('button',{name:/Classmate Peer.*Second/}));await waitFor(()=>expect(screen.getByRole('textbox')).toHaveValue(''))
@@ -226,4 +226,24 @@ test('switching contacts and reopening abandons stale private reads and drafts',
  fireEvent.click(screen.getByRole('button',{name:/Other Student.*Other preview/}));await waitFor(()=>expect(screen.getByRole('heading',{name:'Other Student'})).toBeInTheDocument())
  await act(async()=>old.resolve([{...message(),body:'Late private history'}]));expect(screen.queryByText('Late private history')).toBeNull();expect(screen.getByRole('textbox')).toHaveValue('')
  fireEvent.click(screen.getByRole('button',{name:'Back to conversations'}));fireEvent.click(screen.getByRole('button',{name:/Classmate Peer.*Preview/}));await waitFor(()=>expect(screen.getByRole('heading',{name:'Classmate Peer'})).toBeInTheDocument());expect(screen.getByRole('textbox')).toHaveValue('')
+})
+
+test('message presentation groups nearby senders, separates days and keeps individual timestamps',async()=>{
+ const rows=[
+  {...message(1),created_at:'2026-10-22T12:00:00Z'},
+  {...message(2),created_at:'2026-10-22T12:02:00Z'},
+  {...message(3),sender_id:self,created_at:'2026-10-22T12:03:00Z'},
+  {...message(4),created_at:'2026-10-23T12:00:00Z'},
+ ]
+ const store=fixture(rows)
+ render(<Messages api={store.api} userId={self} initialTarget={{student:peer}}/> )
+ await screen.findByText('Saved message 4',{selector:'.dm-message p'})
+ expect(document.querySelectorAll('.dm-date-separator')).toHaveLength(2)
+ expect(document.querySelectorAll('.dm-group-start')).toHaveLength(3)
+ expect(document.querySelectorAll('.dm-message-avatar .avatar')).toHaveLength(2)
+ expect(document.querySelectorAll('.dm-message-content time')).toHaveLength(4)
+ expect(document.querySelector('.dm-message time')).toBeNull()
+ expect(document.querySelectorAll('.dm-time-repeated')).toHaveLength(1)
+ expect(document.querySelector('.dm-sent .dm-author')).toBeNull()
+ expect([...document.querySelectorAll('.dm-message p')].map(node=>node.textContent)).toEqual(rows.map(row=>row.body))
 })
