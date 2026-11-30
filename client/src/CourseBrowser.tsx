@@ -96,6 +96,7 @@ export default function CourseBrowser({ enrolledCourses, onAddClasses, onEditCou
         </div>}
       </div>)}</div>
       {editing && <div className="course-modal-backdrop" onKeyDown={event => { if (event.key === 'Escape' && !changeBusy) { setEditing(null); setChangeMessage('') } }}><section className="course-modal panel" role="dialog" aria-modal="true" aria-labelledby="edit-course-title"><h2 id="edit-course-title">Edit course</h2><form onSubmit={saveEdit}>
+        <p className="field-help">If this edit changes the course offering, your review for the previous offering will be deleted.</p>
         <label>Course Code<input autoFocus value={editRow.code} disabled={changeBusy} onChange={event => setEditRow(row => ({ ...row, code: event.target.value }))} placeholder="CSE 310" /></label>
         <label>Section<input value={editRow.section} maxLength={20} disabled={changeBusy} onChange={event => setEditRow(row => ({ ...row, section: event.target.value }))} placeholder="01" /></label>
         <label>Professor First Name<input value={editRow.professor_first_name} maxLength={80} disabled={changeBusy} onChange={event => setEditRow(row => ({ ...row, professor_first_name: event.target.value }))} /></label>
