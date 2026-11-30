@@ -20,6 +20,7 @@ export default function AcademicItemDialog({ initial, editing, courses, busy, sa
   const dialog = useAcademicDialog(active)
   const reminderState=useAcademicReminders()
   const preferences=reminderState?.settings??defaultReminderSettings
+  const verifiedCourses = courses.filter(course => course.verificationStatus === 'verified')
   const [timeNotice,setTimeNotice]=useState(false)
   const id = useId()
   const [draft, setDraft] = useState(initial)
@@ -64,7 +65,7 @@ export default function AcademicItemDialog({ initial, editing, courses, busy, sa
       let value: AcademicInput
       try {
         value = normalizeItem({ ...draft, completed_at: draft.completed_at ? initial.completed_at ?? draft.completed_at : null })
-        if (!courses.some(course => course.databaseId === value.user_course_id)) throw new Error('Choose a saved course.')
+        if (!verifiedCourses.some(course => course.databaseId === value.user_course_id)) throw new Error('Choose a verified course before adding reminders.')
       } catch (problem) {
         const message = (problem as Error).message
         const field: Field = /reminder/i.test(message) ? 'reminder_offsets' : /title/i.test(message) ? 'title' : /type/i.test(message) ? 'type' : /notes/i.test(message) ? 'notes' : /location/i.test(message) ? 'location' : /time/i.test(message) ? 'due_time' : /date/i.test(message) ? 'due_date' : 'user_course_id'
@@ -77,7 +78,7 @@ export default function AcademicItemDialog({ initial, editing, courses, busy, sa
       <div className="academic-dialog-body">
         <fieldset disabled={busy}><legend className="sr-only">Academic item details</legend>
           <label htmlFor={fieldId('title')}>Title</label><input id={fieldId('title')} name="title" data-initial-focus required maxLength={200} placeholder="What’s coming up?" value={draft.title} aria-invalid={invalid('title')} aria-describedby={description('title')} onChange={event => change({ title: event.target.value })} />
-          <div className="academic-form-grid"><div><label htmlFor={fieldId('course')}>Course</label><select id={fieldId('course')} name="user_course_id" required value={draft.user_course_id} aria-invalid={invalid('user_course_id')} aria-describedby={description('user_course_id')} onChange={event => change({ user_course_id: event.target.value })}>{courses.map(course => <option key={course.databaseId} value={course.databaseId}>{course.code}</option>)}</select></div>
+          <div className="academic-form-grid"><div><label htmlFor={fieldId('course')}>Course</label><select id={fieldId('course')} name="user_course_id" required value={verifiedCourses.some(course => course.databaseId === draft.user_course_id) ? draft.user_course_id : ''} aria-invalid={invalid('user_course_id')} aria-describedby={description('user_course_id')} onChange={event => change({ user_course_id: event.target.value })}>{!verifiedCourses.some(course => course.databaseId === draft.user_course_id) && <option value="" disabled>Choose a verified course</option>}{verifiedCourses.map(course => <option key={course.databaseId} value={course.databaseId}>{course.code}</option>)}</select>{!verifiedCourses.length && <p className="field-help">Verify a saved course before adding assignments, exams, or reminders.</p>}</div>
             <div><label htmlFor={fieldId('type')}>Type</label><select id={fieldId('type')} name="type" value={draft.type} aria-invalid={invalid('type')} aria-describedby={description('type')} onChange={event => change({ type: event.target.value as ItemType })}>{itemTypes.map(type => <option key={type} value={type}>{type[0].toUpperCase() + type.slice(1)}</option>)}</select></div></div>
           <div className="academic-form-grid"><div><label htmlFor={fieldId('date')}>Due date</label><input id={fieldId('date')} name="due_date" type="date" required min="0001-01-01" max="9999-12-31" value={draft.due_date} aria-invalid={invalid('due_date')} aria-describedby={description('due_date')} onChange={event => change({ due_date: event.target.value })} /></div>
             <div><label htmlFor={fieldId('time')}>Time (optional)</label><input id={fieldId('time')} name="due_time" type="time" step="60" value={draft.due_time?.slice(0,5) ?? ''} aria-invalid={invalid('due_time')} aria-describedby={description('due_time')} onChange={event => {const time=event.target.value||null;setTimeNotice(!time&&!!draft.reminder_offsets?.includes('three_hours'));change({due_time:time,...(!time&&draft.reminder_offsets?.includes('three_hours')?{reminder_offsets:draft.reminder_offsets.filter(key=>key!=='three_hours')}:{})})}} /></div></div>

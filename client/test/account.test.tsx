@@ -143,7 +143,7 @@ test('dashboard cards remain single after repeated navigation and browser Back/F
 })
 
 test('direct planner links survive refresh and history restores the view and unsaved planner draft', async () => {
- const course={id:'cse-310',databaseId:'10000000-0000-0000-0000-000000000021',code:'CSE 310'}
+ const course={id:'cse-310',databaseId:'10000000-0000-0000-0000-000000000021',code:'CSE 310',verificationStatus:'verified' as const}
  mock.items={load:vi.fn().mockResolvedValue([]),save:vi.fn(),complete:vi.fn(),remove:vi.fn()}
  vi.mocked(mock.api.load).mockResolvedValue({profile:profile(),courses:[course],plannerCourses:[course]})
  window.history.replaceState(null,'','/?view=academic')
@@ -171,7 +171,7 @@ test('direct planner links survive refresh and history restores the view and uns
 
 test('planner failures stay isolated and private drafts survive navigation but clear on signout',async()=>{
  mock.items={load:vi.fn().mockRejectedValueOnce(new Error('Academic storage unavailable')).mockResolvedValue([]),save:vi.fn(),complete:vi.fn(),remove:vi.fn()}
- const course={id:'cse-310',databaseId:'10000000-0000-0000-0000-000000000021',code:'CSE 310'}
+ const course={id:'cse-310',databaseId:'10000000-0000-0000-0000-000000000021',code:'CSE 310',verificationStatus:'verified' as const}
  vi.mocked(mock.api.load).mockResolvedValue({profile:profile(),courses:[course], plannerCourses:[course]})
  const f=fake(session('a'));render(<App client={f.client}/>);await screen.findByText('Student a')
  navigateHeader('Assignments & Exams');await screen.findByText('Academic storage unavailable')
@@ -184,7 +184,7 @@ test('planner failures stay isolated and private drafts survive navigation but c
 })
 
 test.each(['editor','discard','save','delete','deleting'] as const)('external account replacement tears down %s and ignores old results',async mode=>{
- const course={id:'cse-310',databaseId:'10000000-0000-0000-0000-000000000021',code:'CSE 310'}
+ const course={id:'cse-310',databaseId:'10000000-0000-0000-0000-000000000021',code:'CSE 310',verificationStatus:'verified' as const}
  const item={id:'private-item',user_course_id:course.databaseId,title:'Private old item',type:'assignment' as const,due_date:'2026-10-23',due_time:null,notes:null,location:null,completed_at:null}
 let resolveWrite!:(value:unknown)=>void
 mock.items={load:vi.fn().mockResolvedValue([item]),save: vi.fn(() => new Promise<Awaited<ReturnType<AcademicApi['save']>>>(resolve => {
@@ -241,7 +241,7 @@ test('classmate dialog clears across course, navigation and auth changes and ign
 })
 
 test.each(['editor','discard','save'] as const)('calendar %s tears down on external account replacement and ignores stale results',async mode=>{
- const course={id:'cse-310',databaseId:'10000000-0000-0000-0000-000000000021',code:'CSE 310'}
+ const course={id:'cse-310',databaseId:'10000000-0000-0000-0000-000000000021',code:'CSE 310',verificationStatus:'verified' as const}
  const date=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())
  const item={id:'private-calendar-item',user_course_id:course.databaseId,title:'Private calendar work',type:'assignment' as const,due_date:date,due_time:null,notes:'Private notes',location:null,completed_at:null}
 let resolveWrite!:(value:unknown)=>void

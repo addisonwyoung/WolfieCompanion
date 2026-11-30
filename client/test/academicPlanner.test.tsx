@@ -7,8 +7,8 @@ import AcademicPlanner from '../src/AcademicPlanner'
 import type { AcademicApi, AcademicItem } from '../src/academicItems'
 import type { SavedCourse } from '../src/account'
 const courses: SavedCourse[] = [
-  { id: 'cse-310', databaseId: '10000000-0000-0000-0000-000000000021', code: 'CSE 310', sections: ['01'] },
-  { id: 'ams-210', databaseId: '10000000-0000-0000-0000-000000000022', code: 'AMS 210' },
+  { id: 'cse-310', databaseId: '10000000-0000-0000-0000-000000000021', code: 'CSE 310', sections: ['01'], verificationStatus: 'verified' },
+  { id: 'ams-210', databaseId: '10000000-0000-0000-0000-000000000022', code: 'AMS 210', verificationStatus: 'verified' },
 ]
 const first: AcademicItem = { id: 'first', user_course_id: courses[0].databaseId, title: 'Homework', type: 'assignment', due_date: '2026-10-21', due_time: null, location: null, notes: null, completed_at: null }
 function fixture(seed: AcademicItem[] = []) {
