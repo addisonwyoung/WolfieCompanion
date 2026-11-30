@@ -45,6 +45,7 @@ export default function StudyGroups({ userId, courses, api, onGoToCourses, priva
   userId: string; courses: SavedCourse[]; classmatesApi: ClassmateApi
   api: StudyGroupApi; onGoToCourses: () => void; privacyApi?: StudentPrivacyApi
 }) {
+  const verifiedCourses = useMemo(() => courses.filter(value => value.verificationStatus === 'verified'), [courses])
   const [groups, setGroups] = useState<StudyGroup[]>([])
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading')
   const [loadVersion, setLoadVersion] = useState(0)
@@ -66,8 +67,8 @@ export default function StudyGroups({ userId, courses, api, onGoToCourses, priva
     const request=crypto.randomUUID()
     void runInvitation({run:()=>action(request),done})
   }
-  const [courseId, setCourseId] = useState(courses[0]?.id ?? '')
-  const course = courses.find(value => value.id === courseId) ?? courses[0]
+  const [courseId, setCourseId] = useState(verifiedCourses[0]?.id ?? '')
+  const course = verifiedCourses.find(value => value.id === courseId) ?? verifiedCourses[0]
   const [candidateSearch,setCandidateSearch]=useState('')
   const candidateApi=useCallback<ClassmateApi>((courseCode,section,professorFirstName,professorLastName)=>api.candidates({courseCode,section,professorFirstName,professorLastName},undefined,candidateSearch),[api,candidateSearch])
   const roster = useClassmates(candidateApi, course?.section ? userId : null, course?.code ?? null, course?.section ?? null, course?.professorFirstName ?? null, course?.professorLastName ?? null)
@@ -192,7 +193,7 @@ export default function StudyGroups({ userId, courses, api, onGoToCourses, priva
   }
   function createGroup(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!course || !selectedPeers.length || !groupName.trim()) return
+    if (!course || course.verificationStatus !== 'verified' || !selectedPeers.length || !groupName.trim()) return
     const section = course.section
     if (!section) { setError('Choose a saved course section before inviting classmates.'); return }
     const input={courseCode:course.code,section,professorFirstName:course.professorFirstName??'',professorLastName:course.professorLastName??'',name:groupName,invitees:selectedPeers.map(peer=>peer.student_id).sort()}
@@ -237,8 +238,8 @@ export default function StudyGroups({ userId, courses, api, onGoToCourses, priva
     <div className="study-groups-grid">
       <section className="panel study-setup" aria-labelledby="study-setup-heading">
         <div className="study-section-heading"><span className="study-step">01</span><div><p className="eyebrow">START WITH A CLASS</p><h2 id="study-setup-heading">Create a group</h2></div></div>
-        {!courses.length ? <div className="study-empty"><h3>Add a course first</h3><p>Study groups start from a course you have saved.</p><button type="button" className="primary" onClick={onGoToCourses}>Go to My dashboard</button></div> : <>
-          <label htmlFor="study-course">Shared course</label><select id="study-course" value={course?.id ?? ''} onChange={event => changeCourse(event.target.value)}>{courses.map(saved => <option value={saved.id} key={saved.id}>{saved.code}{saved.section ? ` · Section ${saved.section}` : saved.sections?.length ? ` · Sections ${saved.sections.join(', ')}` : ''}{saved.professorFirstName&&saved.professorLastName?` - ${saved.professorFirstName} ${saved.professorLastName}`:''}</option>)}</select>
+        {!verifiedCourses.length ? <div className="study-empty"><h3>{courses.length ? 'Verify a course first' : 'Add a course first'}</h3><p>{courses.length ? 'Study groups are available for verified courses. Check your saved courses on the dashboard.' : 'Study groups start from a course you have saved.'}</p><button type="button" className="primary" onClick={onGoToCourses}>Go to My dashboard</button></div> : <>
+          <label htmlFor="study-course">Shared course</label><select id="study-course" value={course?.id ?? ''} onChange={event => changeCourse(event.target.value)}>{verifiedCourses.map(saved => <option value={saved.id} key={saved.id}>{saved.code}{saved.section ? ` · Section ${saved.section}` : saved.sections?.length ? ` · Sections ${saved.sections.join(', ')}` : ''}{saved.professorFirstName&&saved.professorLastName?` - ${saved.professorFirstName} ${saved.professorLastName}`:''}</option>)}</select>
           <p className="field-help">Choose a course section to find classmates from that section. Private friends in the same offering can also be invited. Invited students choose whether to join; invitations expire after 7 days.</p>
           <label>Find classmates in the selected offering<input maxLength={100} value={candidateSearch} disabled={busy||!!attempt} onChange={event=>setCandidateSearch(event.target.value)}/></label>
           <div className="study-roster-heading"><h3>Invite classmates</h3><span>{selectedPeers.length}/7 selected</span></div>
@@ -250,7 +251,7 @@ export default function StudyGroups({ userId, courses, api, onGoToCourses, priva
             const checked = selectedPeers.some(item => item.student_id === peer.student_id)
             return <li key={peer.student_id}><label className="study-peer-choice"><input type="checkbox" checked={checked} disabled={!checked && selectedPeers.length >= 7} onChange={() => togglePeer(peer)} /><span><strong>{peer.name}</strong><small>{peer.major ?? 'Major not added'}</small></span><span>{checked ? 'Selected' : 'Invite'}</span></label></li>
           })}</ul>}
-          <form className="study-group-form" onSubmit={createGroup}><label htmlFor="study-group-name">Group name<input id="study-group-name" value={groupName} onChange={event => setGroupName(event.target.value)} maxLength={80} placeholder={`${course?.code ?? 'Course'} study group`} required /></label><button className="primary" type="submit" disabled={busy || !!attempt || !course?.section || !selectedPeers.length || !groupName.trim()}>{busy ? 'Creating…' : 'Create group and invite'}</button></form>
+          <form className="study-group-form" onSubmit={createGroup}><label htmlFor="study-group-name">Group name<input id="study-group-name" value={groupName} onChange={event => setGroupName(event.target.value)} maxLength={80} placeholder={`${course?.code ?? 'Course'} study group`} required /></label><button className="primary" type="submit" disabled={busy || !!attempt || course?.verificationStatus !== 'verified' || !course?.section || !selectedPeers.length || !groupName.trim()}>{busy ? 'Creating…' : 'Create group and invite'}</button></form>
         </>}
       </section>
 
