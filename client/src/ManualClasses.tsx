@@ -21,7 +21,7 @@ export default function ManualClasses({ onSave, catalog }: { onSave: (rows: Clas
       catch (error) { setMessage(error instanceof Error ? error.message : 'Unable to save classes. Please retry.') }
       finally { saving.current = false; setBusy(false) }
     }}>
-      <p className="field-help">Enter your current classes and sections, then choose a listed professor or submit another name for verification. These are self-reported, not official registration records.</p>
+      <p className="field-help">Enter your current classes and sections, then choose a listed professor or submit another name for verification. </p>
       {catalog.status === 'error' && <div role="alert"><p>The approved professor list is unavailable. Apply the professor-verification migration, then retry.</p><button type="button" onClick={catalog.retry}>Retry professor list</button></div>}
       <fieldset disabled={busy}><legend>Add your classes</legend>
         {rows.map((row, index) => <div className="import-row" key={index}>

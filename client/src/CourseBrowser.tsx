@@ -121,7 +121,7 @@ export default function CourseBrowser({ enrolledCourses, onAddClasses, onEditCou
       {roster.status === 'success' && (classmates.length ? <ul className="roster">{classmates.map(student => <li key={student.student_id} className="panel student-card">
         <h3>{student.name}</h3>{onViewProfile && <button onClick={() => onViewProfile(student.student_id)} aria-label={`View profile of ${student.name}`}>View profile</button>}<p className="student-major">{student.major ?? 'Major not added'}</p>
       </li>)}</ul> : <div className="panel empty-state"><h3>No classmates yet</h3><p className="muted">No other students have saved this section yet.</p></div>)}
-      <p className="roster-note">Your name and major are visible to eligible students sharing this current-semester course section. You choose whether to share your year, interests, residence status, and picture in Edit profile. Optional details stay private until shared. Course enrollment is self-reported, not official registration.</p>
+      <p className="roster-note">Your name and major are visible to eligible students sharing this current-semester course section. You choose whether to share your year, interests, residence status, and picture in Edit profile. Optional details stay private until shared.</p>
       </> : <>
       <div className="roster-heading"><div><p className="eyebrow">COURSE CONNECTIONS</p><h2 id="recommendations-heading">People you may connect with in {selected.code}{selected.section ? ` · Section ${selected.section}` : ''}{selected.professorFirstName && selected.professorLastName ? ` · ${selected.professorFirstName} ${selected.professorLastName}` : ''}</h2></div></div>
       {recommendations.status === 'loading' && <p role="status">Loading course recommendations…</p>}
@@ -151,7 +151,7 @@ export default function CourseBrowser({ enrolledCourses, onAddClasses, onEditCou
             {onViewProfile && <button type="button" className="recommendation-profile-button" aria-label={`View profile of ${candidate.name}`} onClick={() => onViewProfile(candidate.student_id)}>View profile</button>}
           </div>
         })()}
-      </li>)}</ul> : <div className="panel empty-state"><h3>No recommendations yet</h3><p className="muted">No other eligible students have saved this section.</p></div>)}
+      </li>)}</ul> : <div className="panel empty-state"><h3>No recommendations yet</h3><p className="muted">No other students that you are not currently friends with have saved this section.</p></div>)}
       </>}
       </>}
     </section>}

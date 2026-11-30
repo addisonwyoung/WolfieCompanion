@@ -113,7 +113,7 @@ export default function Profile({ profile, onSave, pictureUrl }: { profile: Stud
           })}
           {normalizedSearch && interestCategories.every(category => category.interests.every(interest => !interest.toLowerCase().includes(normalizedSearch))) && <p className="field-help">No listed interests match your search. Clear the search to browse categories.</p>}
         </div>
-        <p className="field-help">Profile visibility controls general discovery. Choose which additional details to share with authorized students. Courses are self-reported.</p>
+        <p className="field-help">Profile visibility controls general discovery. Choose which additional details to share with authorized students.</p>
         {([['share_year', 'year of study'], ['share_interests', 'interests'], ['share_residence_status', 'residence status'], ['share_avatar', 'profile picture']] as const).map(([key, label]) => <ProfileToggle key={key} label={`Share my ${label} with classmates`} checked={draft[key] === true} onChange={checked => setDraft({ ...draft, [key]: checked })} />)}
         <ProfileToggle label="Private Mode" checked={draft.is_private === true} disabled={typeof draft.is_private !== 'boolean'} onChange={checked => setDraft({ ...draft, is_private: checked })} describedBy="private-mode-help" />
         <p id="private-mode-help" className="field-help">Private Mode hides you from general student search and non-friend classmate discovery. Existing friends and authorized group members may still see your identity. It does not remove friendships, group memberships, past messages or academic features. You can switch back to Public at any time.</p>
