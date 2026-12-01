@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { AppView } from './useAppNavigation'
 import { MessagesNavigation } from './MessagingNotifications'
+import NavigationIcon from './NavigationIcon'
 import NotificationBell from './NotificationBell'
 
 type Menu = 'academics' | 'explore' | 'profile' | 'notifications'
@@ -30,7 +31,7 @@ function Dropdown({ name, label, open, active = false, onToggle, onOpen, childre
       onClick={onToggle} onKeyDown={event => {
         if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); onOpen(); focusItem(event.key === 'ArrowUp') }
       }}>
-      {icon ? <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg> : <>{label}<svg className="header-chevron" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></>}
+      {icon ? <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg> : <><NavigationIcon kind={name==='academics'?'academics':'explore'}/>{label}<svg className="header-chevron" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg></>}
     </button>
     {active && <span id={`${id}-current`} className="sr-only">Contains the current page</span>}
     <div ref={panel} id={id} className="header-menu" role="group" aria-label={`${label} options`} hidden={!open} onKeyDown={event => {
@@ -77,9 +78,9 @@ export default function AppNavigation({ view, onNavigate, onSignOut, checkItem, 
   }
   return <nav ref={root} className="app-nav" aria-label="Main navigation">
     {ready && <div className="header-primary">
-      <button type="button" className="header-nav-button" aria-current={view === 'dashboard' ? 'page' : undefined} aria-pressed={view === 'dashboard'} onClick={() => navigate('dashboard')}>Dashboard</button>
+      <button type="button" className="header-nav-button" aria-current={view === 'dashboard' ? 'page' : undefined} aria-pressed={view === 'dashboard'} onClick={() => navigate('dashboard')}><NavigationIcon kind="dashboard"/>Dashboard</button>
       <MessagesNavigation active={view === 'messages'} onClick={() => navigate('messages')}/>
-      <button type="button" className="header-nav-button" aria-current={view === 'study-groups' ? 'page' : undefined} aria-pressed={view === 'study-groups'} onClick={() => navigate('study-groups')}>Study Buddies</button>
+      <button type="button" className="header-nav-button" aria-current={view === 'study-groups' ? 'page' : undefined} aria-pressed={view === 'study-groups'} onClick={() => navigate('study-groups')}><NavigationIcon kind="study"/>Study Buddies</button>
       {menu('academics', 'Academics', academics)}{menu('explore', 'Explore', explore)}
     </div>}
     <div className="header-actions">

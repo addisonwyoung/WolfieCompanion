@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import NavigationIcon from './NavigationIcon'
 import { UnreadContext, unreadApi, useMessageNotifications } from './messagingUnread'
 import type { UnreadApi, UnreadCounts } from './messagingUnread'
 import { useMessagingRefresh } from './useMessaging'
@@ -15,5 +16,5 @@ export function MessagingNotifications({client,userId,children,api:provided}:{cl
 }
 export function MessagesNavigation({active,onClick}:{active:boolean;onClick:()=>void}){
  const {counts}=useMessageNotifications(),total=Object.values(counts).reduce((sum,n)=>sum+n,0)
- return <button className={total?'dm-nav-unread':undefined} aria-pressed={active} aria-current={active?'page':undefined} onClick={onClick}>Messages{total>0&&<span className="dm-unread-badge" aria-label={`${total} unread messages`}>{total>99?'99+':total}</span>}</button>
+ return <button className={`header-nav-button${total?' dm-nav-unread':''}`} aria-pressed={active} aria-current={active?'page':undefined} onClick={onClick}><NavigationIcon kind="messages"/>Messages{total>0&&<span className="dm-unread-badge" aria-label={`${total} unread messages`}>{total>99?'99+':total}</span>}</button>
 }
