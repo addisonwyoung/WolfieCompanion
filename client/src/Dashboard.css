@@ -1,4 +1,14 @@
 /* Dashboard and profile presentation only; the navigation and page scroller stay independent. */
+.dashboard-welcome { padding:30px 0 24px; margin:0 0 24px; border-bottom:1px solid var(--color-border); }
+.dashboard-welcome-date { margin:0 0 7px; color:var(--color-text-secondary); font-size:12px; }
+.dashboard-welcome h1 { margin:0; font-size:clamp(24px,2.5vw,30px); line-height:1.25; letter-spacing:-.8px; overflow-wrap:anywhere; }
+.dashboard-briefing { max-width:80ch; margin:12px 0 0; color:var(--color-text-secondary); font-size:15px; line-height:1.8; overflow-wrap:anywhere; }
+.dashboard-briefing strong { font-weight:600; color:var(--color-text); }
+.dashboard-welcome .dashboard-deadline-link { display:inline; min-height:0; padding:0; border:0; border-radius:0; background:transparent; color:var(--color-brand); font:inherit; font-weight:600; vertical-align:baseline; text-align:left; }
+.dashboard-welcome .dashboard-deadline-link:hover { background:transparent; text-decoration:underline; }
+.dashboard-welcome .dashboard-coursework-link { display:inline-flex; align-items:center; gap:8px; min-height:36px; margin-top:8px; padding:4px 0; border:0; background:transparent; color:var(--color-text); font-size:13px; font-weight:500; }
+.dashboard-welcome .dashboard-coursework-link:hover { background:transparent; text-decoration:underline; }
+@media(max-width:600px) { .dashboard-welcome { padding:24px 0 18px; margin-bottom:18px; }.dashboard-briefing { font-size:14px; margin-top:10px; } }
 .dashboard-hero { position:relative; isolation:isolate; overflow:hidden; border-radius:var(--radius-card); background:#F3E4E5; margin:24px 0; min-height:210px; }
 .dashboard-hero-art { position:absolute; z-index:-1; inset:0 0 0 auto; width:53%; height:100%; }
 .dashboard-hero-copy { padding:32px 36px; position:relative; max-width:65%; }

@@ -14,7 +14,7 @@ import { useCourseRecommendations } from './useCourseRecommendations'
 import { friendApi } from './friendshipApi'
 import { useFriendships } from './useFriendships'
 import Profile from './Profile'
-import DashboardHero from './DashboardArtwork'
+import DashboardWelcome from './DashboardWelcome'
 import Connections from './Connections'
 import './Dashboard.css'
 import ClassmateProfile from './PeerProfileDialog'
@@ -116,7 +116,7 @@ function AccountWorkspace({ client, navigationHost }: { client: SupabaseClient; 
       {navigation}
       {!!account.cleanupPaths.length && <div role="status" className="cleanup-notice"><p>An unused picture still needs cleanup. Your saved profile is safe.</p><button onClick={() => void account.retryCleanup()}>Retry picture cleanup</button></div>}
       <div hidden={view !== 'dashboard'}>
-        <DashboardHero/>
+        <DashboardWelcome key={account.userId} userId={account.userId!} name={account.profile.name} api={items} courses={account.plannerCourses ?? account.courses} onViewCoursework={id => { navigate('academic'); if (id) setReminderTarget({id,nonce:crypto.randomUUID(),user:account.userId!}) }} />
         <div className="dashboard"><div className="profile-column"><Profile profile={account.profile} onSave={account.saveProfile} pictureUrl={account.api.pictureUrl} />
           <Connections>
           <Friends key={`friends-${account.userId}-${view}-${privacyEpoch}`} friends={friendState.friends} busyIds={friendState.busyIds} onRetry={friendState.retry} onViewProfile={setFriendProfileId} onUnfriend={id => { void friendState.unfriend(id) }} api={friendsApi} onOpenRequests={() => document.querySelector<HTMLButtonElement>('[aria-label="Friend requests"] .friend-requests-trigger')?.click()} relationshipById={friendState.relationshipById} />
