@@ -45,20 +45,20 @@ test('pending and expired invitations show only safe metadata and expired accept
 test('lost creation response retries the original offering, targets and nonce',async()=>{
  const api=apiFixture();vi.mocked(api.create).mockRejectedValueOnce(Error('Response lost'))
  const courses:SavedCourse[]=[{id:'course',databaseId:id(60),code:'CSE 416',section:'01',professorFirstName:'Ada',professorLastName:'Lovelace',verificationStatus:'verified'}]
- mount(api,courses);fireEvent.click(await screen.findByRole('checkbox',{name:/Public classmate/}));fireEvent.click(screen.getByRole('checkbox',{name:/Private friend/}));fireEvent.change(screen.getByLabelText('Group name'),{target:{value:'Original name'}});fireEvent.click(screen.getByRole('button',{name:'Create group and invite'}))
+ mount(api,courses);fireEvent.click(screen.getAllByRole('button',{name:/Create group$/})[0]);fireEvent.click(await screen.findByRole('checkbox',{name:/Public classmate/}));fireEvent.click(screen.getByRole('checkbox',{name:/Private friend/}));fireEvent.change(screen.getByLabelText('Group name'),{target:{value:'Original name'}});fireEvent.click(screen.getByRole('button',{name:'Create group and invite'}))
  await screen.findByText('Response lost');fireEvent.change(screen.getByLabelText('Group name'),{target:{value:'Unsaved other name'}});fireEvent.click(screen.getByRole('button',{name:'Retry Study change'}))
  await waitFor(()=>expect(api.create).toHaveBeenCalledTimes(2));expect(vi.mocked(api.create).mock.calls[0]).toEqual(vi.mocked(api.create).mock.calls[1]);expect(vi.mocked(api.create).mock.calls[0][0]).toMatchObject({name:'Original name',professorLastName:'Lovelace'})
 })
 test('accepted non-owner can invite within remaining capacity and failed retry keeps targets',async()=>{
  const api=apiFixture([{...group,owner_id:id(2),pending_count:5}]);vi.mocked(api.invite).mockRejectedValueOnce(Error('Unavailable'))
- mount(api);fireEvent.click(await screen.findByRole('button',{name:/Shared workspace/}));fireEvent.click(screen.getByText('Invite additional classmates'))
+ mount(api);fireEvent.click(await screen.findByRole('button',{name:/Shared workspace/}));fireEvent.click(screen.getByRole('button',{name:'Members',exact:true}));fireEvent.click(screen.getByRole('button',{name:'Invite classmates',exact:true}))
  const picker=await screen.findByRole('region',{name:'Invite additional classmates'});fireEvent.click(await within(picker).findByRole('checkbox',{name:'Public classmate'}));expect(within(picker).getByRole('checkbox',{name:'Private friend'})).toBeDisabled()
  fireEvent.click(within(picker).getByRole('button',{name:'Send invitations'}));await screen.findByText('Unavailable');fireEvent.click(screen.getByRole('button',{name:'Retry Study change'}))
  await waitFor(()=>expect(api.invite).toHaveBeenCalledTimes(2));expect(vi.mocked(api.invite).mock.calls[0]).toEqual(vi.mocked(api.invite).mock.calls[1])
 })
 test('legacy closed admission retains accepted availability and task controls',async()=>{
  const api=apiFixture([{...group,course_section:null,can_invite:false,tasks:[{id:id(70),title:'Existing note',details:'Keep this',is_complete:false,created_by:self,created_by_name:'You',created_at:group.created_at}]}]);mount(api)
- fireEvent.click(await screen.findByRole('button',{name:/Shared workspace/}));expect(screen.getByText('Existing note')).toBeInTheDocument();expect(screen.getByRole('heading',{name:'Your availability'})).toBeInTheDocument();expect(screen.queryByText('Invite additional classmates')).toBeNull();expect(screen.getByText(/Accepted members can continue collaborating/)).toBeInTheDocument()
+ fireEvent.click(await screen.findByRole('button',{name:/Shared workspace/}));expect(screen.getByText('Existing note')).toBeInTheDocument();expect(screen.getByRole('heading',{name:'Your availability'})).toBeInTheDocument();expect(screen.queryByText('Invite classmates')).toBeNull();expect(screen.getByText(/Accepted members can continue collaborating/)).toBeInTheDocument()
 })
 test('old account response cannot open a private invitation in a replacement account',async()=>{
  let finish!:(rows:StudyGroup[])=>void;const api=apiFixture();vi.mocked(api.list).mockReturnValueOnce(new Promise(resolve=>{finish=resolve}))
@@ -85,18 +85,18 @@ test('cards use authorized pending_count without pending identities and follow r
  await waitFor(()=>expect(card).toHaveTextContent('3 members'));expect(card).toHaveTextContent('1 pending')
  vi.mocked(api.list).mockResolvedValue([{...group,pending_count:0}])
  act(()=>window.dispatchEvent(new Event('student-communication-settings-changed')))
- await waitFor(()=>expect(card).toHaveTextContent('0 pending'));expect(card).toHaveTextContent('2 members')
+ await waitFor(()=>expect(card).not.toHaveTextContent('0 pending'));expect(card).toHaveTextContent('2 members')
 })
 
 test('confirmed additional invitation refreshes card pending count without optimistic changes',async()=>{
  const api=apiFixture();let resolve!:()=>void
  vi.mocked(api.invite).mockImplementationOnce(()=>new Promise<void>(yes=>{resolve=yes}))
  mount(api);const card=await screen.findByRole('button',{name:/Shared workspace/});fireEvent.click(card)
- fireEvent.click(screen.getByText('Invite additional classmates'))
+ fireEvent.click(screen.getByRole('button',{name:'Members',exact:true}));fireEvent.click(screen.getByRole('button',{name:'Invite classmates',exact:true}))
  const picker=await screen.findByRole('region',{name:'Invite additional classmates'})
  fireEvent.click(await within(picker).findByRole('checkbox',{name:'Public classmate'}))
  fireEvent.click(within(picker).getByRole('button',{name:'Send invitations'}))
- expect(card).toHaveTextContent('0 pending')
+ expect(card).not.toHaveTextContent('0 pending')
  vi.mocked(api.list).mockResolvedValue([{...group,pending_count:1}]);await act(async()=>resolve())
  await waitFor(()=>expect(card).toHaveTextContent('1 pending'));expect(card).toHaveTextContent('2 members')
 })
@@ -105,7 +105,7 @@ test('received and sent invitation expiration uses month names and omits seconds
  const expires=new Date(2026,10,28,19,12,38).toISOString()
  const api=apiFixture([{...pending,expires_at:expires},{...group,pending_count:1,outgoing_invitations:[{student_id:id(3),name:'Known invitee',invitation_id:id(32),expires_at:expires,state:'pending'}]}]);mount(api)
  expect(await screen.findByText(/Expires November 28, 2026 7:12 PM/)).toBeInTheDocument()
- fireEvent.click(screen.getByRole('button',{name:/Shared workspace/}));fireEvent.click(screen.getByText('Your sent invitations'))
+ fireEvent.click(screen.getByRole('button',{name:/Shared workspace/}));fireEvent.click(screen.getByRole('button',{name:'Members',exact:true}));fireEvent.click(screen.getByText('Sent invitations'))
  expect(screen.getAllByText(/Expires November 28, 2026 7:12 PM/)).toHaveLength(2)
  expect(screen.queryByText(/7:12:38/)).not.toBeInTheDocument()
 })
@@ -116,13 +116,34 @@ test('invitation management displays authorized sent rows, states and server-bac
  const api=apiFixture([{...group,pending_count:1,outgoing_invitations:[{student_id:id(3),name:'Known pending invitee',invitation_id:id(34),expires_at:expires,state:'pending'},{student_id:id(4),name:'Known expired invitee',invitation_id:id(35),expires_at:expires,state:'expired'}]}]);mount(api)
  fireEvent.click(await screen.findByRole('button',{name:/Shared workspace/}))
  expect(screen.getByText('2 accepted members')).toBeInTheDocument();expect(screen.getByText('1 pending invitation')).toBeInTheDocument()
- fireEvent.click(screen.getByText('Invite additional classmates'))
+ fireEvent.click(screen.getByRole('button',{name:'Members',exact:true}));fireEvent.click(screen.getByRole('button',{name:'Invite classmates',exact:true}))
  const picker=await screen.findByRole('region',{name:'Invite additional classmates'})
  expect(within(picker).getByText('5 places available')).toBeVisible();expect(within(picker).getByText(/expire after 7 days/)).toBeVisible()
- fireEvent.click(screen.getByText('Your sent invitations'))
+ fireEvent.click(screen.getByRole('button',{name:'Members',exact:true}));fireEvent.click(screen.getByText('Sent invitations'))
  const pendingRow=screen.getByText('Known pending invitee').closest('li')!,expiredRow=screen.getByText('Known expired invitee').closest('li')!
  expect(pendingRow).toBeVisible();expect(within(pendingRow).getByText('Pending')).toBeVisible();expect(within(pendingRow).getByText(/Expires November/)).toBeVisible()
  expect(within(expiredRow).getByText('Expired')).toBeVisible()
  expect(screen.queryByText('Withdraw invitation')).not.toBeInTheDocument()
- fireEvent.click(screen.getByText('Your sent invitations'));expect(pendingRow).not.toBeVisible()
+ fireEvent.click(screen.getByRole('button',{name:'Members',exact:true}));fireEvent.click(screen.getByText('Sent invitations'));expect(pendingRow).not.toBeVisible()
+})
+
+test('legacy notes default to yellow, persisted colors survive parsing, and invalid colors fail closed',async()=>{
+ const task={id:id(80),title:'Existing note',details:'Preserved',is_complete:false,created_by:self,created_by_name:'You',created_at:group.created_at}
+ const rpc=vi.fn().mockResolvedValue({data:[{...group,tasks:[task]}],error:null}),api=studyGroupApi({rpc} as unknown as SupabaseClient)
+ expect((await api.list())[0].tasks[0]).toMatchObject({color:'yellow',details:'Preserved'})
+ rpc.mockResolvedValue({data:[{...group,tasks:[{...task,color:'lavender'}]}],error:null})
+ expect((await api.list())[0].tasks[0].color).toBe('lavender')
+ rpc.mockResolvedValue({data:[{...group,tasks:[{...task,color:'arbitrary-css'}]}],error:null})
+ await expect(api.list()).rejects.toThrow()
+})
+
+test('invitation button is the only picker entry point and close retains its search draft',async()=>{
+ const api=apiFixture();mount(api)
+ fireEvent.click(await screen.findByRole('button',{name:/Shared workspace/}));fireEvent.click(screen.getByRole('button',{name:'Members',exact:true}))
+ expect(screen.queryByText('Choose classmates')).toBeNull()
+ const toggle=screen.getByRole('button',{name:'Invite classmates'});expect(toggle).toHaveAttribute('aria-expanded','false')
+ fireEvent.click(toggle);const search=screen.getByPlaceholderText('Search eligible classmates by name');expect(search).toBeVisible()
+ fireEvent.change(search,{target:{value:'Public'}})
+ fireEvent.click(screen.getByRole('button',{name:'Close invitations'}));expect(search).not.toBeVisible();expect(toggle).toHaveFocus()
+ fireEvent.click(toggle);expect(search).toHaveValue('Public');expect(toggle).toHaveAttribute('aria-expanded','true')
 })

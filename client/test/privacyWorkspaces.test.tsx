@@ -130,3 +130,21 @@ test('banner leave errors and same-nonce retries remain accessible while Group S
  fireEvent.click(screen.getByRole('button',{name:'Retry group change'}))
  await waitFor(()=>expect(groups.leave).toHaveBeenCalledTimes(2));expect(vi.mocked(groups.leave).mock.calls[0]).toEqual(vi.mocked(groups.leave).mock.calls[1])
 })
+
+test('direct conversation overflow preserves confirmation and closes with Escape or an outside press',async()=>{
+ const privacy=privacyApi()
+ const api:MessagingApi={inbox:vi.fn(async()=>[]),contact:vi.fn(async()=>({student_id:peer,name:'Authorized student',conversation_id:null,can_send:true,reason:null})),history:vi.fn(async()=>[]),send:vi.fn()}
+ function Workspace(){const controller=useStudentPrivacy(privacy,actor);return <Messages api={api} userId={actor} initialTarget={{student:peer}} privacy={controller}/>}
+ render(<Workspace/>);const trigger=await screen.findByLabelText('Conversation options')
+ expect(trigger.closest('details')).not.toHaveAttribute('open')
+ fireEvent.click(trigger)
+ fireEvent.click(await screen.findByRole('button',{name:'Block Authorized student'}))
+ expect(privacy.block).not.toHaveBeenCalled()
+ fireEvent.click(screen.getByRole('button',{name:'Cancel privacy change'}))
+ fireEvent.keyDown(trigger,{key:'Escape'})
+ expect(trigger.closest('details')).not.toHaveAttribute('open');expect(trigger).toHaveFocus()
+ fireEvent.click(trigger);fireEvent.pointerDown(document.body)
+ expect(trigger.closest('details')).not.toHaveAttribute('open')
+ fireEvent.click(trigger);fireEvent.click(screen.getByRole('button',{name:'Block Authorized student'}));fireEvent.click(screen.getByRole('button',{name:'Confirm block'}))
+ await waitFor(()=>expect(privacy.block).toHaveBeenCalledWith(peer,actor,expect.any(AbortSignal)))
+})

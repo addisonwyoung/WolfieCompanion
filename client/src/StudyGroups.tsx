@@ -1,6 +1,5 @@
 import { SharedGroupWarningBanner } from './StudentPrivacyControls'
 import type { StudentPrivacyApi } from './studentPrivacy'
-import { readableTimestampDate } from './dateTime'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { SavedCourse } from './account'
@@ -10,6 +9,8 @@ import { findSharedWindows, formatTime, timeToMinutes } from './studyGroupSchedu
 import type { WeeklyAvailability } from './studyGroupScheduling'
 import { studyDays } from './studyGroupApi'
 import type { StudyDay, StudyGroup, StudyGroupApi, StudyWindow } from './studyGroupApi'
+import { formatProfessorName, parseMeetingDuration, formatMeetingDuration } from './studyGroupPresentation'
+import StudyBoard from './StudyBoard'
 import StudyInvitationPicker from './StudyInvitationPicker'
 import './StudyGroups.css'
 
@@ -18,6 +19,10 @@ const invitationTime = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minut
 function invitationExpiration(value: string) { const date = new Date(value); return `${invitationDate.format(date)} ${invitationTime.format(date)}` }
 
 const studyRoleOptions = ['Coordinator', 'Researcher', 'Note-taker', 'Presenter', 'Editor', 'Designer', 'Timekeeper']
+
+function StudyGroupIcon(){return <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M16 3a4 4 0 0 1 0 8M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></svg>}
+
+function MeetingCalendarIcon(){return <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M4 5h16v16H4zM4 9h16M8 2v6M16 2v6m-8 7 3 3 5-6"/></svg>}
 
 function uniqueWindows(windows: WeeklyAvailability[]): WeeklyAvailability[] {
   const seen = new Set<string>()
@@ -50,6 +55,19 @@ export default function StudyGroups({ userId, courses, api, onGoToCourses, priva
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading')
   const [loadVersion, setLoadVersion] = useState(0)
   const [busy, setBusy] = useState(false)
+  const [operation,setOperation]=useState('')
+  const [roleSavingFor,setRoleSavingFor]=useState<string|null>(null)
+  const feedbackGeneration=useRef(0)
+  const [feedback,setFeedback]=useState<{text:string;group:string|null;tab:string}|null>(null)
+  useEffect(()=>{if(!feedback)return;const timer=setTimeout(()=>setFeedback(null),4000);return()=>clearTimeout(timer)},[feedback])
+  const [creating,setCreating]=useState(false)
+  const [tab,setTab]=useState('Availability')
+  const inviteSection=useRef<HTMLDivElement>(null)
+  const [inviting,setInviting]=useState(false)
+  const [noteError,setNoteError]=useState('')
+  const createHeading=useRef<HTMLHeadingElement>(null),createTrigger=useRef<HTMLButtonElement>(null)
+  useEffect(()=>{if(creating)createHeading.current?.focus()},[creating])
+  function closeCreation(){if(!busy){setCreating(false);createTrigger.current?.focus()}}
   const [error, setError] = useState('')
   type Attempt={run:()=>Promise<unknown>;done?: (value:unknown)=>void}
   const [attempt,setAttempt]=useState<Attempt|null>(null)
@@ -75,17 +93,16 @@ export default function StudyGroups({ userId, courses, api, onGoToCourses, priva
   const [selectedPeers, setSelectedPeers] = useState<Classmate[]>([])
   const [groupName, setGroupName] = useState('')
   const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null)
-  const [durationInput, setDurationInput] = useState('60')
-  const duration = Number(durationInput)
-  const validDuration = /^\d+$/.test(durationInput) && duration >= 1 && duration <= 1440
+  const [durationInput, setDurationInput] = useState('1 hr')
+  const duration = parseMeetingDuration(durationInput)
+  const validDuration = duration !== null
   const [draft, setDraft] = useState<WeeklyAvailability[]>([])
   const [startTimeInput, setStartTimeInput] = useState('10:00 AM')
   const [endTimeInput, setEndTimeInput] = useState('12:00 PM')
   const [timeInputErrors, setTimeInputErrors] = useState<{ start?: string; end?: string }>({})
   const [roleDrafts, setRoleDrafts] = useState<Record<string, string>>({})
   const [customRoleEditing, setCustomRoleEditing] = useState<Record<string, boolean>>({})
-  const [taskTitle, setTaskTitle] = useState('')
-  const [taskDetails, setTaskDetails] = useState('')
+  useEffect(()=>{feedbackGeneration.current++},[selectedGroupId,tab])
   const selectedGroup = groups.find(group => group.group_id === selectedGroupId) ?? null
   const groupPanel = useRef<HTMLElement>(null)
   const visibleGroupId = selectedGroup?.my_status === 'accepted' ? selectedGroup.group_id : null
@@ -179,12 +196,13 @@ export default function StudyGroups({ userId, courses, api, onGoToCourses, priva
     event.currentTarget.reset()
     setStartTimeInput('10:00 AM'); setEndTimeInput('12:00 PM')
   }
-  async function perform(action: () => Promise<unknown>, done?: (result: unknown) => void) {
+  async function perform(action: () => Promise<unknown>, done?: (result: unknown) => void, kind = 'change') {
     if (busy||operationPending.current) return
-    operationPending.current=true;setBusy(true); setError('')
-    try { const result = await action(); if(alive.current){done?.(result); refreshGroups()} }
-    catch (reason) { if(alive.current)setError(reason instanceof Error ? reason.message : 'That change could not be saved. Please retry.') }
-    finally { operationPending.current=false;if(alive.current)setBusy(false) }
+    const generation=feedbackGeneration.current
+    operationPending.current=true;setBusy(true);setOperation(kind);setFeedback(null); setError('');setNoteError('')
+    try { const result = await action(); if(alive.current){done?.(result);if(generation===feedbackGeneration.current)setFeedback({text:kind==='availability'?'Availability saved.':kind==='role'?'Project role saved.':'Board updated.',group:selectedGroupId,tab}); refreshGroups()} }
+    catch (reason) { if(alive.current){const message=reason instanceof Error?reason.message:'That change could not be saved. Please retry.';if(kind==='task'||kind.startsWith('note-'))setNoteError(message);else setError(message)} }
+    finally { operationPending.current=false;if(alive.current){setBusy(false);setOperation('')} }
   }
   function leaveSelectedGroup() {
     if (!selectedGroup || busy || attempt) return
@@ -199,33 +217,26 @@ export default function StudyGroups({ userId, courses, api, onGoToCourses, priva
     const input={courseCode:course.code,section,professorFirstName:course.professorFirstName??'',professorLastName:course.professorLastName??'',name:groupName,invitees:selectedPeers.map(peer=>peer.student_id).sort()}
     invitation(request => api.create(input,request), result => {
       if (typeof result === 'string') setSelectedGroupId(result)
-      setGroupName(''); setSelectedPeers([])
+      setGroupName(''); setSelectedPeers([]);setCreating(false)
     })
   }
   function updateMemberRole(memberId: string, role: string | null, afterSave?: () => void) {
-    if (!selectedGroup) return
-    void perform(() => api.setMemberRole(selectedGroup.group_id, memberId, role), afterSave)
+    if (!selectedGroup || busy || operationPending.current || !members.some(member=>member.user_id===memberId) || (memberId !== userId && selectedGroup.owner_id !== userId)) return
+    setRoleSavingFor(memberId)
+    void perform(() => api.setMemberRole(selectedGroup.group_id, memberId, role), afterSave, 'role')
   }
-  function addTask(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!selectedGroup || !taskTitle.trim()) return
-    void perform(() => api.addTask(selectedGroup.group_id, taskTitle, taskDetails), () => {
-      setTaskTitle('')
-      setTaskDetails('')
-    })
-  }
-
   const pendingInvites = groups.filter(group => group.my_status === 'pending')
   const activeGroups = groups.filter(group => group.my_status === 'accepted')
   const meetingWindows = shared.slice(0, 12)
 
   return <section className="study-groups-view" aria-labelledby="study-groups-title">
     <header className="study-groups-intro">
-      <div><p className="eyebrow">MAKE TIME TO STUDY</p><h1 id="study-groups-title">Study buddy groups</h1><p>Find classmates in a course, invite them to a group, and compare the weekly times everyone is free.</p></div>
-      <aside className="study-draft-note"><span aria-hidden="true">i</span><p><strong>Shared with your group</strong><br />Invited classmates must accept. Availability is visible only to accepted members of that group.</p></aside>
+      <div><h1 id="study-groups-title">Study buddy groups</h1><p>Connect with classmates, coordinate schedules, and collaborate.</p></div>
+      <button ref={createTrigger} aria-expanded={creating} aria-controls="study-creation" className="primary" onClick={()=>{setFeedback(null);setSelectedGroupId(null);setCreating(true)}}><span aria-hidden="true">+</span> Create group</button><aside className="study-draft-note"><span aria-hidden="true">i</span><p><strong>Shared with your group</strong><br />Invited classmates must accept. Availability is visible only to accepted members of that group.</p></aside>
     </header>
 
     {attempt&&<div role="status"><p>This change has not been confirmed. Retry checks the same change. Stopping retries will not undo a change already saved.</p><button disabled={busy} onClick={()=>void runInvitation(attempt)}>Retry Study change</button><button disabled={busy} onClick={()=>{invitationAttempt.current=null;setAttempt(null);setError('')}}>Stop retrying</button></div>}
+    {feedback&&feedback.group===selectedGroupId&&feedback.tab===tab&&<p className="study-success" role="status">{feedback.text}</p>}
     {error && <div className="study-error" role="alert">{error}<button type="button" onClick={() => setError('')}>Dismiss</button></div>}
     {loadState === 'loading' && <p role="status">Loading your study groups…</p>}
     {loadState === 'error' && <div className="study-empty"><p>Groups could not be refreshed.</p><button type="button" onClick={refreshGroups}>Retry</button></div>}
@@ -235,13 +246,13 @@ export default function StudyGroups({ userId, courses, api, onGoToCourses, priva
       {pendingInvites.map(group => <article className="study-invitation" key={group.group_id}><div><h3>{group.name}</h3><p>{group.course_code}{group.course_section ? ` · Section ${group.course_section}` : ''} · invited by {group.inviter?.name ?? 'a classmate'}{group.invitation_state==='pending'&&group.expires_at?` - Expires ${invitationExpiration(group.expires_at)}`:group.invitation_state==='expired'?' - Expired':' - Invitation unavailable'}</p></div><div className="study-actions"><button type="button" disabled={busy||!!attempt||group.invitation_state!=='pending'} onClick={() => invitation(request => api.respond(group.group_id,group.invitation_id,true,request))}>Accept</button><button type="button" disabled={busy||!!attempt} onClick={() => invitation(request => api.respond(group.group_id,group.invitation_id,false,request))}>Decline</button></div></article>)}
     </section>}
 
-    <div className="study-groups-grid">
-      <section className="panel study-setup" aria-labelledby="study-setup-heading">
-        <div className="study-section-heading"><span className="study-step">01</span><div><p className="eyebrow">START WITH A CLASS</p><h2 id="study-setup-heading">Create a group</h2></div></div>
+    <div className="study-groups-grid" hidden={!!selectedGroup}>
+      <section id="study-creation" onKeyDown={event=>{if(event.key==='Escape')closeCreation()}} hidden={!creating} className="panel study-setup" aria-labelledby="study-setup-heading">
+        <button onClick={closeCreation} disabled={busy}>Cancel creation</button><div className="study-section-heading"><div><p className="eyebrow">START WITH A CLASS</p><h2 ref={createHeading} tabIndex={-1} id="study-setup-heading">Create a group</h2></div></div>
         {!verifiedCourses.length ? <div className="study-empty"><h3>{courses.length ? 'Verify a course first' : 'Add a course first'}</h3><p>{courses.length ? 'Study groups are available for verified courses. Check your saved courses on the dashboard.' : 'Study groups start from a course you have saved.'}</p><button type="button" className="primary" onClick={onGoToCourses}>Go to My dashboard</button></div> : <>
-          <label htmlFor="study-course">Shared course</label><select id="study-course" value={course?.id ?? ''} onChange={event => changeCourse(event.target.value)}>{verifiedCourses.map(saved => <option value={saved.id} key={saved.id}>{saved.code}{saved.section ? ` · Section ${saved.section}` : saved.sections?.length ? ` · Sections ${saved.sections.join(', ')}` : ''}{saved.professorFirstName&&saved.professorLastName?` - ${saved.professorFirstName} ${saved.professorLastName}`:''}</option>)}</select>
+          <label htmlFor="study-course">Shared course</label><select id="study-course" value={course?.id ?? ''} onChange={event => changeCourse(event.target.value)}>{verifiedCourses.map(saved => <option value={saved.id} key={saved.id}>{saved.code}{saved.section ? ` · Section ${saved.section}` : saved.sections?.length ? ` · Sections ${saved.sections.join(', ')}` : ''}{saved.professorFirstName&&saved.professorLastName?` - ${formatProfessorName(`${saved.professorFirstName} ${saved.professorLastName}`)}`:''}</option>)}</select>
           <p className="field-help">Choose a course section to find classmates from that section. Private friends in the same offering can also be invited. Invited students choose whether to join; invitations expire after 7 days.</p>
-          <label>Find classmates in the selected offering<input maxLength={100} value={candidateSearch} disabled={busy||!!attempt} onChange={event=>setCandidateSearch(event.target.value)}/></label>
+<label htmlFor="study-group-name">Group name<input form="study-create-form" id="study-group-name" value={groupName} onChange={event => setGroupName(event.target.value)} maxLength={80} placeholder={`${course?.code ?? 'Course'} study group`} required /></label>          <label className="study-classmate-search">Find classmates in the selected offering<span aria-hidden="true" className="study-search-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></svg></span><input placeholder="Search classmates by name" maxLength={100} value={candidateSearch} disabled={busy||!!attempt} onChange={event=>setCandidateSearch(event.target.value)}/></label>
           <div className="study-roster-heading"><h3>Invite classmates</h3><span>{selectedPeers.length}/7 selected</span></div>
           {!course?.section && <div className="study-empty"><p>Save a course with a section before inviting classmates.</p><button type="button" className="primary" onClick={onGoToCourses}>Go to My dashboard</button></div>}
           {course?.section && roster.status === 'loading' && <p role="status">Finding classmates in {course.code} · Section {course.section}…</p>}
@@ -249,35 +260,37 @@ export default function StudyGroups({ userId, courses, api, onGoToCourses, priva
           {roster.status === 'success' && !roster.classmates.length && <div className="study-empty"><h3>No classmates in {course?.code} · Section {course.section} yet</h3><p>Other students need to save this section before they appear here.</p></div>}
           {roster.status === 'success' && !!roster.classmates.length && <ul className="study-peer-list">{roster.classmates.map(peer => {
             const checked = selectedPeers.some(item => item.student_id === peer.student_id)
-            return <li key={peer.student_id}><label className="study-peer-choice"><input type="checkbox" checked={checked} disabled={!checked && selectedPeers.length >= 7} onChange={() => togglePeer(peer)} /><span><strong>{peer.name}</strong><small>{peer.major ?? 'Major not added'}</small></span><span>{checked ? 'Selected' : 'Invite'}</span></label></li>
+            return <li key={peer.student_id}><label className="study-peer-choice"><input type="checkbox" checked={checked} disabled={!checked && selectedPeers.length >= 7} onChange={() => togglePeer(peer)} /><span className="avatar" aria-hidden="true">{peer.name.split(/\s+/).slice(0,2).map(part=>part[0]).join('')}</span><span><strong>{peer.name}</strong><small>{peer.major ?? 'Major not added'}</small></span><span>{checked ? 'Selected' : ''}</span></label></li>
           })}</ul>}
-          <form className="study-group-form" onSubmit={createGroup}><label htmlFor="study-group-name">Group name<input id="study-group-name" value={groupName} onChange={event => setGroupName(event.target.value)} maxLength={80} placeholder={`${course?.code ?? 'Course'} study group`} required /></label><button className="primary" type="submit" disabled={busy || !!attempt || course?.verificationStatus !== 'verified' || !course?.section || !selectedPeers.length || !groupName.trim()}>{busy ? 'Creating…' : 'Create group and invite'}</button></form>
+          <form id="study-create-form" className="study-group-form" onSubmit={createGroup}><button className="primary" type="submit" disabled={busy || !!attempt || course?.verificationStatus !== 'verified' || !course?.section || !selectedPeers.length || !groupName.trim()}>{busy ? 'Creating…' : 'Create group and invite'}</button></form>
         </>}
       </section>
 
       <section className="panel study-groups-list" aria-labelledby="study-groups-list-title">
-        <div className="study-section-heading"><span className="study-step">02</span><div><p className="eyebrow">YOUR STUDY TEAMS</p><h2 id="study-groups-list-title">Your groups</h2></div></div>
-        {!activeGroups.length ? <div className="study-empty"><h3>No joined groups yet</h3><p>Create a group or accept an invitation to start comparing times.</p></div> : <ul className="study-saved-groups">{activeGroups.map(group => <li key={group.group_id}><button type="button" className="study-group-card" aria-pressed={selectedGroupId === group.group_id} onClick={() => { setSelectedGroupId(group.group_id); setDraft(fromGroup(group, userId)) }}><span className="eyebrow">{group.course_code}{group.course_section ? ` · Section ${group.course_section}` : ''}</span><strong>{group.name}</strong><span className="study-membership-counts"><span className="study-status-badge">{group.members.filter(member => member.status === 'accepted').length} members</span> <span className="study-status-badge is-pending">{group.pending_count} pending</span></span></button></li>)}</ul>}
+        <div className="study-section-heading"><div><p className="eyebrow">YOUR STUDY TEAMS</p><h2 id="study-groups-list-title">Your groups</h2></div></div>
+        {!activeGroups.length ? <div className="study-empty"><h3>Your next study team starts here</h3><button onClick={()=>{setFeedback(null);setSelectedGroupId(null);setCreating(true)}}>Create group</button><p>Create a group or accept an invitation to start comparing times.</p></div> : <ul className="study-saved-groups">{activeGroups.map(group => <li key={group.group_id}><button type="button" className="study-group-card" aria-pressed={selectedGroupId === group.group_id} onClick={() => { setFeedback(null);setTab('Availability');setSelectedGroupId(group.group_id); setDraft(fromGroup(group, userId)) }}><span className="avatar study-group-symbol" aria-hidden="true"><StudyGroupIcon/></span><span className="study-card-copy"><strong>{group.name}</strong><span className="study-course-meta">{group.course_code}{group.course_section?` - Section ${group.course_section}`:''}</span><span className="study-membership-counts">{group.members.filter(member=>member.status==='accepted').length} members{group.pending_count>0&&<span>{'\u00b7'} {group.pending_count} pending</span>}</span></span><svg className="study-chevron" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="m9 6 6 6-6 6"/></svg></button></li>)}</ul>}
       </section>
     </div>
 
     {selectedGroup?.my_status === 'accepted' && <section ref={groupPanel} className="panel study-detail" aria-labelledby="study-detail-heading">
-      <header className="study-detail-header"><div><p className="eyebrow">{selectedGroup.course_code}{selectedGroup.course_section ? ` · Section ${selectedGroup.course_section}` : ''} · GROUP SCHEDULE</p><h2 id="study-detail-heading">{selectedGroup.name}</h2><div className="study-membership-counts"><span className="study-status-badge">{members.length} accepted member{members.length === 1 ? '' : 's'}</span><span className="study-status-badge is-pending">{selectedGroup.pending_count} pending invitation{selectedGroup.pending_count === 1 ? '' : 's'}</span></div></div><button type="button" disabled={busy||!!attempt} onClick={leaveSelectedGroup}>Leave group</button></header>
+      <button className="study-back" onClick={()=>{setFeedback(null);setSelectedGroupId(null)}}><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="m14 6-6 6 6 6M8 12h13"/></svg>Your groups</button><header className="study-detail-header"><span className="avatar study-group-symbol" aria-hidden="true"><StudyGroupIcon/></span><div><p className="study-course-meta">{[selectedGroup.course_code,selectedGroup.course_section&&`Section ${selectedGroup.course_section}`,[selectedGroup.semester,selectedGroup.academic_year].filter(Boolean).join(' '),formatProfessorName([selectedGroup.professor_first_name,selectedGroup.professor_last_name].filter(Boolean).join(' '))].filter(Boolean).join(' - ')}</p><h2 id="study-detail-heading">{selectedGroup.name}</h2><div className="study-membership-counts"><span className="study-status-badge">{members.length} accepted member{members.length === 1 ? '' : 's'}</span><span hidden={!selectedGroup.pending_count} className="study-status-badge is-pending">{selectedGroup.pending_count>0?`${selectedGroup.pending_count} pending invitation${selectedGroup.pending_count===1?'':'s'}`:''}</span></div></div><button className="study-leave-group" type="button" disabled={busy||!!attempt} onClick={leaveSelectedGroup}><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M9 4H4v16h5M13 8l4 4-4 4M8 12h9"/></svg>Leave group</button></header><nav className="study-tabs" aria-label="Group sections">{['Availability','Tasks & notes','Members'].map(name=><button key={name} aria-pressed={tab===name} onClick={()=>{setFeedback(null);setTab(name)}}>{name}</button>)}</nav>
       <SharedGroupWarningBanner api={privacyApi} userId={userId} context="study" groupId={selectedGroup.group_id} onLeave={leaveSelectedGroup} leaveDisabled={busy||!!attempt} />
-      {selectedGroup.can_invite?<details className="study-invitation-management"><summary>Invite additional classmates</summary><StudyInvitationPicker key={selectedGroup.group_id} api={api} group={selectedGroup} disabled={busy||!!attempt} onInvite={ids=>invitation(request=>api.invite(selectedGroup.group_id,ids,request))}/></details>:<p>New invitations are unavailable for this group. Accepted members can continue collaborating.</p>}
-      {selectedGroup.outgoing_invitations.length>0&&<details className="study-invitation-management"><summary>Your sent invitations</summary><ul className="study-sent-invitations">{selectedGroup.outgoing_invitations.map(row=><li key={row.invitation_id}><div><strong>{row.name}</strong><p>{row.expires_at?`Expires ${invitationExpiration(row.expires_at)}`:'Expiration unavailable'}</p></div><span className={`study-status-badge is-${row.state}`}>{row.state==='pending'?'Pending':row.state==='expired'?'Expired':'Unavailable'}</span></li>)}</ul></details>}
-      {selectedGroup.semester&&selectedGroup.academic_year&&selectedGroup.professor_first_name&&selectedGroup.professor_last_name&&<p>{selectedGroup.professor_first_name} {selectedGroup.professor_last_name} - {selectedGroup.semester} {selectedGroup.academic_year}</p>}
-      <p className="study-schedule-guidance">Add recurring free windows you are comfortable sharing. Course codes and sections do not include meeting times, so the app cannot infer schedules from them.</p>
+<div hidden={tab!=='Availability'}>      <section className="study-overlap" aria-labelledby="study-overlap-heading"><div className="study-overlap-heading"><div><p className="eyebrow">SHARED WINDOWS</p><h3 id="study-overlap-heading">Times that work for everyone</h3></div><div className="study-meeting-length"><label htmlFor="study-meeting-length">Meeting length</label><input id="study-meeting-length" aria-describedby={validDuration?'meeting-length-help':'meeting-length-help meeting-length-error'} aria-invalid={!validDuration} type="text" placeholder="e.g., 45 min" onBlur={()=>{if(duration!==null)setDurationInput(formatMeetingDuration(duration))}} value={durationInput} onChange={event => setDurationInput(event.target.value)} /><p id="meeting-length-help" className="field-help">e.g., 45 min or 1 hr 30 min.</p></div></div>
+        {allHaveTimes&&(!validDuration||!shared.length)&&<p className="study-sharing-summary">{members.length} of {members.length} members have shared availability</p>}
+        {!validDuration ? <p id="meeting-length-error" className="study-overlap-message" role="alert">Enter a duration from 1 minute to 24 hours, using whole minutes.</p> : !allHaveTimes ? <div className="study-waiting"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg><div><h4>Waiting for availability</h4><p>{members.filter(member=>windowsFor(selectedGroup,member.user_id).length>0).length} of {members.length} members have shared availability.</p><p>Still waiting for {members.filter(member=>!windowsFor(selectedGroup,member.user_id).length).map(member=>member.user_id===userId?'you':member.name).join(', ')}.</p></div></div> : shared.length ? <div className="study-match-results"><div className="study-match-heading"><span className="study-match-icon"><MeetingCalendarIcon/></span><div><h4>It's a match!</h4></div></div><ul className="study-overlap-list">{meetingWindows.map(window => <li key={`${window.day}-${window.start}-${window.end}`}><MeetingCalendarIcon/><div><span className="study-overlap-day">{window.day}</span><strong>{formatTime(window.start)}{' \u2013 '}{formatTime(window.end)}</strong></div><span className="study-match-duration">{Math.floor((window.end-window.start)/60)>0&&`${Math.floor((window.end-window.start)/60)} hr `}{(window.end-window.start)%60>0&&`${(window.end-window.start)%60} min `}open</span></li>)}</ul><p className="study-match-confirmation">{members.length} of {members.length} members have shared availability.</p></div> : <div className="study-no-match"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M4 5h16v16H4zM4 9h16M8 2v6M16 2v6M8 15h8"/></svg><div><h4>No matching times yet</h4><p>{findSharedWindows(members.map(member=>member.user_id===userId?draft:windowsFor(selectedGroup,member.user_id)),1).length?'Overlapping windows exist, but are shorter than your requested meeting. Try a shorter duration.':'No overlapping times found. Add or adjust availability to find a shared time.'}</p></div></div>}
+      </section>
+      <p className="study-schedule-guidance">Only accepted group members see your weekly availability. Add times manually; course schedules aren't inferred.</p>
       <div className="study-members">
-        {members.map(member => {
+        {[...members].sort((a,b)=>Number(b.user_id===userId)-Number(a.user_id===userId)).map((member,memberIndex,ordered) => {
           const own = member.user_id === userId
           const times = own ? draft : windowsFor(selectedGroup, member.user_id)
-          const mayAssignRole = own || selectedGroup.owner_id === userId
-          const knownRole = member.study_role === null || studyRoleOptions.includes(member.study_role)
-          const isCustomRoleEditing = customRoleEditing[member.user_id] ?? !knownRole
-          const roleSelectValue = isCustomRoleEditing ? '__custom__' : member.study_role ?? ''
-          const customRoleValue = roleDrafts[member.user_id] ?? (knownRole ? '' : member.study_role ?? '')
-          return <section className="study-member-availability" key={member.user_id}><div className="study-member-heading"><div><h3>{own ? 'Your availability' : member.name}</h3><p className="muted">{own ? 'Only accepted members of this group can see these windows.' : 'Shared with this group'}</p><div className="study-member-role"><label htmlFor={`study-role-${selectedGroup.group_id}-${member.user_id}`}>Project role</label>{mayAssignRole ? <><select id={`study-role-${selectedGroup.group_id}-${member.user_id}`} value={roleSelectValue} disabled={busy} onChange={event => {
+          return <div key={member.user_id}>{!own&&(memberIndex===0||ordered[memberIndex-1].user_id===userId)&&<h3 className="study-group-availability-title">Group availability</h3>}<section className={`study-member-availability ${own?'study-own-availability':'study-peer-availability'}`}><div className="study-member-heading"><div><span className="avatar" aria-hidden="true">{member.name.split(/\s+/).slice(0,2).map(part=>part[0]).join('')}</span><h3>{own ? 'Your availability' : member.name}</h3><p className="muted">{own ? 'Share recurring weekly times with accepted group members.' : ''}</p></div><span className={`study-availability-status${times.length ? ' is-ready' : ''}`}>{times.length ? `${times.length} window${times.length === 1 ? '' : 's'}` : own?'Add availability':'Not shared yet'}</span></div>
+            {times.length > 0 && <ul className="study-time-list">{times.map((window, index) => <li key={`${window.day}-${window.start}-${window.end}-${index}`}><span><strong>{window.day}</strong><span>{formatTime(window.start)} – {formatTime(window.end)}</span></span>{own && <button type="button" disabled={busy} onClick={() => setDraft(current => current.filter((_, currentIndex) => currentIndex !== index))}>Remove</button>}</li>)}</ul>}
+            {own && <><form className="study-availability-form" onSubmit={addWindow}><div className="study-time-inputs"><label>Day<select name="day" defaultValue="Monday">{studyDays.map(day => <option key={day}>{day}</option>)}</select></label><label>From<input name="start" type="text" inputMode="text" placeholder="10:35 AM" value={startTimeInput} aria-invalid={Boolean(timeInputErrors.start)} aria-describedby={timeInputErrors.start ? 'study-start-time-error' : undefined} onChange={event => { setStartTimeInput(event.target.value); setTimeInputErrors({}) }} required />{timeInputErrors.start && <span className="study-input-error" id="study-start-time-error" role="alert">{timeInputErrors.start}</span>}</label><label>Until<input name="end" type="text" inputMode="text" placeholder="12:00 PM" value={endTimeInput} aria-invalid={Boolean(timeInputErrors.end)} aria-describedby={timeInputErrors.end ? 'study-end-time-error' : undefined} onChange={event => { setEndTimeInput(event.target.value); setTimeInputErrors({}) }} required />{timeInputErrors.end && <span className="study-input-error" id="study-end-time-error" role="alert">{timeInputErrors.end}</span>}</label></div><p className="field-help">Use either 12-hour or 24-hour time (e.g., 2:30 PM or 14:30).</p><div className="study-availability-actions"><button type="submit">Add time</button><button className="primary study-save-times" type="button" disabled={busy} onClick={() => void perform(() => api.saveAvailability(selectedGroup.group_id, toStudyWindows(draft)), undefined, 'availability')}>{operation==='availability' ? 'Saving…' : 'Save my availability'}</button></div></form></>}
+          </section></div>
+        })}
+      </div>
+</div><div hidden={tab!=='Members'}><div className="study-members-toolbar"><div><h3>Members <small>({members.length})</small></h3><p>{Math.max(0,8-members.length-selectedGroup.pending_count)} places available</p></div>{selectedGroup.can_invite&&<button className="study-invite-trigger" aria-controls="study-member-invitations" aria-expanded={inviting} onClick={()=>{setInviting(open=>!open);if(!inviting)setTimeout(()=>inviteSection.current?.querySelector('input')?.focus(),0)}}>Invite classmates</button>}</div>{[...members].sort((a,b)=>Number(b.user_id===userId)-Number(a.user_id===userId)).map(member=>{const own=member.user_id===userId,mayAssignRole=own||selectedGroup.owner_id===userId,knownRole=member.study_role===null||studyRoleOptions.includes(member.study_role),isCustomRoleEditing=customRoleEditing[member.user_id]??!knownRole,roleSelectValue=isCustomRoleEditing?'__custom__':member.study_role??'',customRoleValue=roleDrafts[member.user_id]??(knownRole?'':member.study_role??'');return <div className="study-member-row" key={member.user_id}><span className="avatar">{member.name.split(/\s+/).slice(0,2).map(part=>part[0]).join('')}</span><div><strong>{member.name}{member.user_id===userId?' (you)':''}</strong>{member.user_id===selectedGroup.owner_id&&<small className="study-creator-label">Creator</small>}<p>{windowsFor(selectedGroup,member.user_id).length?'Availability shared':'Availability not shared'}</p></div><div className="study-member-role">{operation==='role'&&roleSavingFor===member.user_id&&<span role="status">Saving role...</span>}<label className="sr-only" htmlFor={`study-role-${selectedGroup.group_id}-${member.user_id}`}>Project role</label>{mayAssignRole ? <><select id={`study-role-${selectedGroup.group_id}-${member.user_id}`} value={roleSelectValue} disabled={busy} onChange={event => {
               const value = event.target.value
               if (value === '__custom__') {
                 setRoleDrafts(current => ({ ...current, [member.user_id]: knownRole ? '' : member.study_role ?? '' }))
@@ -286,28 +299,9 @@ export default function StudyGroups({ userId, courses, api, onGoToCourses, priva
                 setCustomRoleEditing(current => ({ ...current, [member.user_id]: false }))
                 updateMemberRole(member.user_id, value || null)
               }
-            }}><option value="">Not assigned</option>{studyRoleOptions.map(role => <option key={role} value={role}>{role}</option>)}<option value="__custom__">Other role…</option>{!knownRole && <option value={member.study_role!}>{member.study_role}</option>}</select>{roleSelectValue === '__custom__' && <form className="study-custom-role" onSubmit={event => { event.preventDefault(); updateMemberRole(member.user_id, customRoleValue.trim() || null, () => setCustomRoleEditing(current => ({ ...current, [member.user_id]: false }))) }}><input aria-label={`Custom project role for ${member.name}`} value={customRoleValue} maxLength={60} placeholder="Type a role" onChange={event => setRoleDrafts(current => ({ ...current, [member.user_id]: event.target.value }))} /><button type="submit" disabled={busy || !customRoleValue.trim()}>{busy ? 'Saving…' : 'Save role'}</button></form>}</> : <p className="study-role-readonly">{member.study_role || 'Not assigned'}</p>}</div></div><span className={`study-availability-status${times.length ? ' is-ready' : ''}`}>{times.length ? `${times.length} window${times.length === 1 ? '' : 's'}` : 'Add availability'}</span></div>
-            {times.length > 0 && <ul className="study-time-list">{times.map((window, index) => <li key={`${window.day}-${window.start}-${window.end}-${index}`}><span><strong>{window.day}</strong><span>{formatTime(window.start)} – {formatTime(window.end)}</span></span>{own && <button type="button" disabled={busy} onClick={() => setDraft(current => current.filter((_, currentIndex) => currentIndex !== index))}>Remove</button>}</li>)}</ul>}
-            {own && <><form className="study-availability-form" onSubmit={addWindow}><div className="study-time-inputs"><label>Day<select name="day" defaultValue="Monday">{studyDays.map(day => <option key={day}>{day}</option>)}</select></label><label>From<input name="start" type="text" inputMode="text" placeholder="10:35 AM" value={startTimeInput} aria-invalid={Boolean(timeInputErrors.start)} aria-describedby={timeInputErrors.start ? 'study-start-time-error' : undefined} onChange={event => { setStartTimeInput(event.target.value); setTimeInputErrors({}) }} required />{timeInputErrors.start && <span className="study-input-error" id="study-start-time-error" role="alert">{timeInputErrors.start}</span>}</label><label>Until<input name="end" type="text" inputMode="text" placeholder="12:00 PM" value={endTimeInput} aria-invalid={Boolean(timeInputErrors.end)} aria-describedby={timeInputErrors.end ? 'study-end-time-error' : undefined} onChange={event => { setEndTimeInput(event.target.value); setTimeInputErrors({}) }} required />{timeInputErrors.end && <span className="study-input-error" id="study-end-time-error" role="alert">{timeInputErrors.end}</span>}</label></div><p className="field-help">Type a time such as 10:35 AM or 14:35. Starts can be 00:00–23:59; ends can be 00:01–24:00.</p><button type="submit">Add time</button></form><button className="primary study-save-times" type="button" disabled={busy} onClick={() => void perform(() => api.saveAvailability(selectedGroup.group_id, toStudyWindows(draft)))}>{busy ? 'Saving…' : 'Save my availability'}</button></>}
-          </section>
-        })}
-      </div>
-      <section className="study-task-board" aria-labelledby="study-task-heading">
-        <div className="study-task-header"><div><p className="eyebrow">SHARED PROJECT SPACE</p><h3 id="study-task-heading">Tasks and notes</h3><p className="field-help">Accepted members can add tasks and mark them complete. Updates refresh automatically about every 15 seconds.</p></div><span>{selectedGroup.tasks.length}/100 tasks</span></div>
-        <form className="study-task-form" onSubmit={addTask}>
-          <label htmlFor="study-task-title">Task or note<input id="study-task-title" value={taskTitle} onChange={event => setTaskTitle(event.target.value)} maxLength={160} placeholder="e.g. Draft the introduction" required /></label>
-          <label htmlFor="study-task-details">Details (optional)<textarea id="study-task-details" rows={3} value={taskDetails} onChange={event => setTaskDetails(event.target.value)} maxLength={1000} placeholder="Add context, links as plain text, or next steps" /></label>
-          <button className="primary" type="submit" disabled={busy || !taskTitle.trim() || selectedGroup.tasks.length >= 100}>{busy ? 'Adding…' : 'Add to shared board'}</button>
-        </form>
-        {!selectedGroup.tasks.length ? <div className="study-empty"><p>No tasks or notes yet. Add the first item for your group.</p></div> : <ul className="study-task-list">{selectedGroup.tasks.map(task => {
-          const mayDelete = task.created_by === userId || selectedGroup.owner_id === userId
-          return <li key={task.id} className={task.is_complete ? 'is-complete' : ''}><label className="study-task-check"><input type="checkbox" checked={task.is_complete} disabled={busy} aria-label={`${task.is_complete ? 'Reopen' : 'Complete'} task: ${task.title}`} onChange={event => void perform(() => api.setTaskComplete(task.id, event.target.checked))} /><span><strong>{task.title}</strong>{task.details && <span className="study-task-details">{task.details}</span>}<small>Added by {task.created_by_name} · {readableTimestampDate(task.created_at)}</small></span></label>{mayDelete && <button type="button" className="study-task-delete" disabled={busy} aria-label={`Delete task: ${task.title}`} onClick={() => void perform(() => api.deleteTask(task.id))}>Delete</button>}</li>
-        })}</ul>}
-      </section>
-      <section className="study-overlap" aria-labelledby="study-overlap-heading"><div className="study-overlap-heading"><div><p className="eyebrow">SHARED WINDOWS</p><h3 id="study-overlap-heading">Times that work for everyone</h3></div><label>Meeting length (minutes)<input aria-describedby="meeting-length-help" type="number" min={1} max={1440} step={1} value={durationInput} onChange={event => setDurationInput(event.target.value)} /></label></div>
-        <p id="meeting-length-help" className="field-help">Enter 1 to 1,440 minutes (up to 24 hours).</p>
-        {!validDuration ? <p className="study-overlap-message" role="alert">Enter a whole number from 1 to 1,440 minutes.</p> : !allHaveTimes ? <p className="study-overlap-message">Every accepted member needs to save at least one free window before we can compare the group.</p> : shared.length ? <ul className="study-overlap-list">{meetingWindows.map(window => <li key={`${window.day}-${window.start}-${window.end}`}><span className="study-overlap-day">{window.day}</span><strong>{formatTime(window.start)} – {formatTime(window.end)}</strong><span>{Math.floor((window.end - window.start) / 60)} hr {(window.end - window.start) % 60 ? `${(window.end - window.start) % 60} min` : ''} open</span></li>)}</ul> : <p className="study-overlap-message">No shared windows are long enough. Try a shorter meeting or add more availability.</p>}
-      </section>
+            }}><option value="">Not assigned</option>{studyRoleOptions.map(role => <option key={role} value={role}>{role}</option>)}<option value="__custom__">Other role…</option>{!knownRole && <option value={member.study_role!}>{member.study_role}</option>}</select>{roleSelectValue === '__custom__' && <form className="study-custom-role" onSubmit={event => { event.preventDefault(); updateMemberRole(member.user_id, customRoleValue.trim() || null, () => setCustomRoleEditing(current => ({ ...current, [member.user_id]: false }))) }}><input aria-label={`Custom project role for ${member.name}`} value={customRoleValue} maxLength={60} placeholder="Type a role" onChange={event => setRoleDrafts(current => ({ ...current, [member.user_id]: event.target.value }))} /><button type="submit" disabled={busy || !customRoleValue.trim()}>{busy ? 'Saving…' : 'Save role'}</button></form>}</> : <p className="study-role-readonly">{member.study_role || 'Not assigned'}</p>}</div></div>})}      {selectedGroup.can_invite?<div ref={inviteSection} hidden={!inviting} id="study-member-invitations" className="study-invitation-management"><header className="study-invite-panel-header"><h4>Invite classmates</h4><button className="study-close-invites" aria-label="Close invitations" title="Close invitations" onClick={()=>{setInviting(false);document.querySelector<HTMLButtonElement>('.study-invite-trigger')?.focus()}}><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="m6 6 12 12M6 18 18 6"/></svg></button></header><StudyInvitationPicker key={selectedGroup.group_id} api={api} group={selectedGroup} disabled={busy||!!attempt} onInvite={ids=>invitation(request=>api.invite(selectedGroup.group_id,ids,request))}/></div>:<p>New invitations are unavailable for this group. Accepted members can continue collaborating.</p>}
+      {selectedGroup.outgoing_invitations.length>0&&<details className="study-invitation-management study-sent-accordion"><summary><span>Sent invitations</span><small>{'\u00b7'} {selectedGroup.outgoing_invitations.filter(row=>row.state==='pending').length} pending</small><svg className="study-accordion-chevron" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="m6 9 6 6 6-6"/></svg></summary><ul className="study-sent-invitations">{selectedGroup.outgoing_invitations.map(row=><li key={row.invitation_id}><div><strong>{row.name}</strong><p>{row.expires_at?`Expires ${invitationExpiration(row.expires_at)}`:'Expiration unavailable'}</p></div><span className={`study-status-badge is-${row.state}`}>{row.state==='pending'?'Pending':row.state==='expired'?'Expired':'Unavailable'}</span></li>)}</ul></details>}
+</div><div hidden={tab!=='Tasks & notes'}><StudyBoard error={noteError} group={selectedGroup} api={api} userId={userId} busy={busy} operation={operation} mutate={(action,done,kind)=>{void perform(action,done,kind)}}/></div>
     </section>}
   </section>
 }

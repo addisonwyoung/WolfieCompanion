@@ -6,9 +6,12 @@ export const studyDays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'
 export type StudyDay = typeof studyDays[number]
 export interface StudyWindow { day: StudyDay; start_minute: number; end_minute: number }
 export interface StudyGroupMember { user_id: string; name: string; status: 'pending' | 'accepted'; role: 'owner' | 'member'; study_role: string | null }
+export const noteColors = ['yellow','pink','blue','green','lavender','peach'] as const
+export type NoteColor = typeof noteColors[number]
+export function validNoteColor(value:unknown):value is NoteColor{return noteColors.includes(value as NoteColor)}
 export interface StudyGroupTask {
   id: string; title: string; details: string; is_complete: boolean; created_by: string
-  created_by_name: string; created_at: string
+  created_by_name: string; created_at: string; color?: NoteColor
 }
 export interface StudyGroup {
   group_id: string; course_code: string; course_section: string | null; name: string; owner_id: string | null; created_at: string
@@ -31,7 +34,9 @@ export interface StudyGroupApi {
   respond(groupId: string, invitationId: string | null, accept: boolean, request: string): Promise<void>
   saveAvailability(groupId: string, windows: StudyWindow[]): Promise<void>
   setMemberRole(groupId: string, memberId: string, role: string | null): Promise<void>
-  addTask(groupId: string, title: string, details: string): Promise<string>
+  addTask(groupId: string, title: string, details: string, color?: NoteColor): Promise<string>
+  updateTask?(taskId:string,title:string,details:string,color:NoteColor):Promise<void>
+  setTaskColor?(taskId: string, color: NoteColor): Promise<void>
   setTaskComplete(taskId: string, isComplete: boolean): Promise<void>
   deleteTask(taskId: string): Promise<void>
   leave(groupId: string, request: string): Promise<void>
@@ -87,7 +92,8 @@ function parseGroup(value: unknown): StudyGroup {
     if (typeof task.id !== 'string' || typeof task.title !== 'string' || typeof task.details !== 'string'
       || typeof task.is_complete !== 'boolean' || typeof task.created_by !== 'string'
       || typeof task.created_by_name !== 'string' || typeof task.created_at !== 'string') throw new Error(studyGroupError)
-    return task as unknown as StudyGroupTask
+    if(task.color!==undefined&&!validNoteColor(task.color))throw new Error(studyGroupError)
+    return {...task,color:task.color??'yellow'} as unknown as StudyGroupTask
   })
   return {group_id:row.group_id,course_code:row.course_code,course_section:row.course_section,name:row.name,owner_id:row.owner_id,created_at:row.created_at,my_status:row.my_status,
     members,availability,tasks,can_invite:row.can_invite,pending_count:row.pending_count,invitation_id:row.invitation_id,expires_at:row.expires_at,invitation_state:row.invitation_state,
@@ -99,6 +105,20 @@ export function studyGroupApi(client: SupabaseClient): StudyGroupApi {
   async function invoke<T>(name: string, args?: Record<string, unknown>): Promise<T> {
     const { data, error } = await client.rpc(name, args)
     if (error) throw new Error(error.code==='42501'||error.code==='23505'?'Study invitation or group unavailable. Refresh to check its current state.':error.code==='PGRST202'?'Study invitations are unavailable. Refresh the application.':studyGroupError)
+    return data as T
+  }
+  async function noteInvoke<T>(operation:'post'|'color'|'delete'|'complete'|'edit',name:string,args:Record<string,unknown>):Promise<T>{
+    const failures={edit:"Couldn't save your note changes. Please try again.",post:"Couldn't post your note. Please try again.",color:"Couldn't update the note color. Please try again.",delete:"Couldn't delete this note. Please try again.",complete:"Couldn't update this note's completion status."}
+    let response
+    try{response=await client.rpc(name,args)}catch{throw new Error(failures[operation])}
+    const {data,error}=response
+    if(error){
+      if(['PGRST202','42883','42P01'].includes(error.code))throw new Error('Note features are unavailable because the required database update is not installed. Please contact the project owner.')
+      if(error.code==='42501'&&operation==='edit'&&error.message==='Only an accepted note author can edit this note')throw new Error('You can only edit your own notes.')
+      if(error.code==='42501')throw new Error(operation==='color'&&error.message==='Only an accepted note author can change its color'?'You can only change the color of your own notes.':'This note is unavailable or you no longer have permission to change it. Refresh your group.')
+      if(error.code==='22023')throw new Error(operation==='post'||operation==='edit'?(error.message==='This group has reached its 100 task limit'?'This group has reached its 100-note limit.':'Enter a title of 1 to 160 characters and details of up to 1,000 characters.'):operation==='color'?'Choose a supported note color.':'Choose a valid completion status.')
+      throw new Error(failures[operation])
+    }
     return data as T
   }
   return {
@@ -125,13 +145,24 @@ export function studyGroupApi(client: SupabaseClient): StudyGroupApi {
     async setMemberRole(groupId, memberId, role) {
       await invoke('set_study_group_member_role', { p_group_id: groupId, p_member_id: memberId, p_study_role: role })
     },
-    addTask: (groupId, title, details) => invoke<string>('add_study_group_task', {
-      p_group_id: groupId, p_title: title.trim(), p_details: details.trim(),
-    }),
-    async setTaskComplete(taskId, isComplete) {
-      await invoke('set_study_group_task_complete', { p_task_id: taskId, p_is_complete: isComplete })
+    async addTask(groupId,title,details,color){
+      if(color!==undefined&&!validNoteColor(color))throw new Error('Choose a supported note color.')
+      return noteInvoke<string>('post',color===undefined?'add_study_group_task':'add_colored_study_group_task',{
+        p_group_id:groupId,p_title:title.trim(),p_details:details.trim(),...(color===undefined?{}:{p_color:color}),
+      })
     },
-    async deleteTask(taskId) { await invoke('delete_study_group_task', { p_task_id: taskId }) },
+    async updateTask(taskId,title,details,color){
+      if(!validNoteColor(color))throw new Error('Choose a supported note color.')
+      await noteInvoke('edit','edit_study_group_task',{p_task_id:taskId,p_title:title.trim(),p_details:details.trim(),p_color:color})
+    },
+    async setTaskColor(taskId,color){
+      if(!validNoteColor(color))throw new Error('Choose a supported note color.')
+      await noteInvoke('color','set_study_group_task_color',{p_task_id:taskId,p_color:color})
+    },
+    async setTaskComplete(taskId, isComplete) {
+      await noteInvoke('complete','set_study_group_task_complete', { p_task_id: taskId, p_is_complete: isComplete })
+    },
+    async deleteTask(taskId) { await noteInvoke('delete','delete_study_group_task', { p_task_id: taskId }) },
     async leave(groupId,request) { await invoke('study_leave', { p_group_id: groupId,p_request_id:request }) },
   }
 }

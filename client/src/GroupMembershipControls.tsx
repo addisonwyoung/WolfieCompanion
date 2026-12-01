@@ -21,7 +21,7 @@ export default function GroupMembershipControls({api,group,onChanged,onLeft,chil
  }
  const feedback=error&&<div className="group-membership-feedback" role="alert"><p>{error}</p><button disabled={busy} onClick={()=>void perform(attempt!.kind)}>Retry group change</button><button disabled={busy} onClick={()=>{setAttempt(null);setError('')}}>Discard group attempt</button></div>
  const controls=<div className="group-membership-controls">
-  <section className="group-policy-settings" aria-label="Member addition permissions"><h4>Member Addition Permissions</h4>
+  <section className="group-policy-settings" aria-label="Member addition permissions"><h4><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6l-8-3Z"/><path d="m8 12 3 3 5-6"/></svg>Member Addition Permissions</h4>
   <p>Member additions: {group.addition_permission==='creator_only'?'Creator Only':'All Members'}</p>
   {group.can_manage&&<><label>Who can add members<select value={permission} disabled={busy||!!attempt} onChange={event=>setPermission(event.target.value as GroupAdditionPermission)}><option value="all_members">All Members</option><option value="creator_only">Creator Only</option></select></label><button disabled={busy||!!attempt||permission===group.addition_permission} onClick={()=>void perform('permission')}>Save group setting</button></>}
   </section>
