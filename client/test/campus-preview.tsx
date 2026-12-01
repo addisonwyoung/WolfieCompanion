@@ -1,6 +1,7 @@
 // Synthetic browser fixture only. No Supabase; vector mode requires the runner to intercept provider requests.
 import { createRoot } from 'react-dom/client'
 import CampusExplorer from '../src/CampusExplorer'
+import { NavigationHeader } from '../src/AppNavigation'
 import { campusCategories, CampusLocationError } from '../src/campusLocations'
 import type { CampusLocation, CampusLocationsApi } from '../src/campusLocations'
 import '../src/index.css'
@@ -35,4 +36,4 @@ const api: CampusLocationsApi = {
 }
 // Only this test entry enables intercepted vector requests; never a live key.
 const vector = params.has('vector')
-createRoot(document.getElementById('root')!).render(<main><CampusExplorer api={api} userId="fixture" config={{ key: vector ? 'offline-fixture-key' : '', mapId: vector ? 'offline-fixture' : '', feedback: '' }} /></main>)
+createRoot(document.getElementById('root')!).render(<><NavigationHeader/><main><CampusExplorer api={api} userId="fixture" config={{ key: vector ? 'offline-fixture-key' : '', mapId: vector ? 'offline-fixture' : '', feedback: '' }} /></main></>)

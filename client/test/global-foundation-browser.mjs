@@ -41,7 +41,7 @@ try {
   const button = (name, scope = 'document') => `Array.from(${scope}.querySelectorAll('button')).find(element => element.textContent.replace('↗','').trim().replace(/^\\+\\s*/, '') === ${JSON.stringify(name)} || element.getAttribute('aria-label') === ${JSON.stringify(name)})`
   const dlg = q('dialog[open]')
   async function click(expression) {
-    await evaluate(`{const element=${expression}; if(!element)throw Error('Missing click target: '+document.body.innerText); element.scrollIntoView({block:'nearest'});}`)
+    await evaluate(`{const element=${expression}; if(!element)throw Error('Missing click target: '+document.body.innerText); const header=document.querySelector('.site-header');element.scrollIntoView({block:header&&!header.contains(element)?'center':'nearest'});}`)
     // Let the initiating scroll/resize settle before opening an anchored menu.
     await sleep(60)
     const box = await evaluate(`(()=>{const r=${expression}.getBoundingClientRect(); return {x:r.x+r.width/2,y:r.y+r.height/2}})()`)
@@ -77,6 +77,18 @@ try {
  assert.equal(await evaluate('getComputedStyle(document.querySelector(".header-primary > button[aria-current=page]")).backgroundColor'),'rgb(245, 229, 232)');
  if(width===1280){const box=await evaluate('(()=>{const a=document.querySelector(".brand").getBoundingClientRect(),b=document.querySelector(".header-primary").getBoundingClientRect();return {a:a.top+a.height/2,b:b.top+b.height/2}})()');assert.ok(Math.abs(box.a-box.b)<3,'single-row desktop navbar')}
  await screenshot(`foundation-dashboard-${width}.png`);
+ // Sticky keeps its responsive height in document flow, then stays above scrolling content.
+ await evaluate(`(()=>{const spacer=document.createElement('div');spacer.id='scroll-check-spacer';spacer.style.height='1800px';document.querySelector('#root').append(spacer)})()`);
+ assert.equal(await evaluate('document.scrollingElement===document.documentElement&&document.scrollingElement.scrollHeight>innerHeight'),true,'long dashboard uses document scroller');
+ assert.equal(await evaluate('getComputedStyle(document.scrollingElement).overscrollBehaviorY'), 'none', 'viewport vertical bounce suppression');
+ assert.equal(await evaluate('getComputedStyle(document.scrollingElement).overscrollBehaviorX'), 'auto', 'horizontal gestures unchanged');
+ await evaluate('window.scrollTo(0,document.scrollingElement.scrollHeight)');await sleep(100);
+ assert.equal(await evaluate('Math.abs(scrollY+innerHeight-document.scrollingElement.scrollHeight)<2'),true,'long dashboard fully scrollable to bottom');
+ await evaluate('window.scrollTo(0,0)');await sleep(100);
+ assert.equal(await evaluate('document.querySelector("main").getBoundingClientRect().top>=document.querySelector(".site-header").getBoundingClientRect().bottom'),true,'initial content below header');
+ await evaluate('window.scrollTo(0,350)');await sleep(100);
+ assert.equal(await evaluate('scrollY>0&&document.querySelector(".site-header").getBoundingClientRect().top===0'),true,'header pinned while document scrolls');
+ assert.equal(await evaluate('document.elementFromPoint(10,1).closest(".site-header")!==null'),true,'header paints above page content');
  for(const [menu,label] of [['Academics','Course Evaluations'],['Explore','Campus Explorer']]){
  await click(button(menu));const bounds=await evaluate(`(()=>{const r=Array.from(document.querySelectorAll('.header-menu')).find(e=>!e.hidden).getBoundingClientRect();return {left:r.left,right:r.right}})()`);assert.ok(bounds.left>=0&&bounds.right<=width,'dropdown contained');await screenshot(`foundation-${menu}-${width}.png`);
  await key('ArrowDown');await key('End');assert.equal(await evaluate('document.activeElement.textContent.trim()'),menu==='Academics'?'Course Evaluations':'Study Spaces');await key('Escape');assert.equal(await evaluate('document.activeElement.textContent.trim()'),menu);
@@ -86,7 +98,47 @@ try {
  await click(button('Dashboard'));await click(`Array.from(document.querySelectorAll('button')).find(e=>e.textContent.includes('Edit profile'))`);await click(q('.profile input:not([type=checkbox])'));await screenshot(`foundation-profile-${width}.png`);assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'),true);
  await click(button('Academics'));await click(button('Assignments & Exams'));await until(()=>evaluate('!!Array.from(document.querySelectorAll("button")).find(e=>e.textContent.includes("Add item"))'));await click(`Array.from(document.querySelectorAll('button')).find(e=>e.textContent.includes('Add item'))`);await until(()=>evaluate('!!document.querySelector("dialog[open]")'));await screenshot(`foundation-academic-modal-${width}.png`);await key('Escape');
  await click(button('Account'));await screenshot(`foundation-account-${width}.png`);await click(button('Sign out'));await until(()=>evaluate('document.body.textContent.includes("Signed out in local fixture")'));
+ await evaluate('window.scrollTo(0,0)');await sleep(100);
+ if(width===375){
+  await send('Emulation.setTouchEmulationEnabled',{enabled:true});
+  await send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:180,y:350}]});
+  for(const y of [390,440,490,540]){await send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:180,y}]});await sleep(30)}
+  assert.equal(await evaluate('document.querySelector(".site-header").getBoundingClientRect().top'),0,'header flush during top-boundary pull');
+  await send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await send('Emulation.setTouchEmulationEnabled',{enabled:false});
+ }else{await send('Input.dispatchMouseEvent',{type:'mouseWheel',x:180,y:350,deltaX:0,deltaY:-500});await sleep(100)}
+ assert.equal(await evaluate('document.querySelector(".site-header").getBoundingClientRect().top'),0,'header flush after boundary input');
+ await evaluate('document.querySelector("#scroll-check-spacer").remove()');
  console.log(`PASS global foundation ${width}px: canvas/surfaces, navbar/icons/active, dropdown keyboard/containment, notifications, Profile, academic modal, account`);
+ }
+ // Pair the actual header markup/CSS with dedicated synthetic feature fixtures.
+ // Interactive navigation is covered above; here the copied shell checks scroll geometry.
+ const headerMarkup=await evaluate('document.querySelector(".site-header").outerHTML');
+ for(const width of [1280,768,375]){
+  await send('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width===375});
+  for(const feature of ['study-refinement','messaging']){
+   await send('Page.navigate',{url:`http://127.0.0.1:5178/test/${feature}-preview.html`});
+   await until(()=>evaluate(feature==='messaging'?'!!window.messagingFixture':'!!document.querySelector(".study-group-card")'));
+   if(feature==='messaging'){
+    await click(button('View classmate profile'));await click(button('Message','document.querySelector("dialog[open]")'));await ready();
+    await evaluate('window.messagingFixture.seed()');await until(()=>evaluate('document.querySelectorAll(".dm-message").length>=50'));
+   }else{await click(q('.study-group-card'));await until(()=>evaluate('!!document.querySelector(".study-detail")'))}
+   // Some legacy fixtures use <main id="root">; match the production root div's geometry.
+   await evaluate(`Object.assign(document.querySelector('#root').style,{maxWidth:'none',padding:'0',margin:'0'});document.querySelector('#root').insertAdjacentHTML('afterbegin',${JSON.stringify(headerMarkup)});{const spacer=document.createElement('div');spacer.style.height='1400px';document.querySelector('#root').append(spacer)};window.scrollTo(0,0)`);
+   assert.equal(await evaluate('document.querySelector(".site-header").nextElementSibling.getBoundingClientRect().top>=document.querySelector(".site-header").getBoundingClientRect().bottom'),true,'feature starts below header');
+   await evaluate('window.scrollTo(0,200)');await sleep(100);
+   assert.equal(await evaluate('scrollY>0&&document.querySelector(".site-header").getBoundingClientRect().top===0'),true,'feature document scroll keeps header pinned');
+   if(feature==='messaging'){
+    await evaluate('document.querySelector(".dm-history").scrollIntoView({block:"center"});document.querySelector(".dm-history").scrollTop=100');await sleep(100);
+    const before=await evaluate('({page:scrollY,history:document.querySelector(".dm-history").scrollTop})');
+    const point=await evaluate('(()=>{const r=document.querySelector(".dm-history").getBoundingClientRect();return {x:r.left+25,y:Math.min(r.bottom,innerHeight)-25}})()');
+    await send('Input.dispatchMouseEvent',{type:'mouseWheel',...point,deltaX:0,deltaY:200});await sleep(250);
+    assert.equal(await evaluate(`document.querySelector('.dm-history').scrollTop>${before.history}&&scrollY===${before.page}`),true,'chat history scroll stays independent of document');
+   }
+   assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'),true,'feature horizontal fit');
+   await screenshot(`sticky-${feature}-${width}.png`);
+   console.log(`PASS sticky ${feature} ${width}px: document scroll, header flow/position, horizontal fit${feature==='messaging'?', independent message history':''}`);
+  }
  }
  console.log(`Screenshots: ${profile}`);await send('Browser.close')
 }finally{ws?.close();chrome.kill();vite.kill()}

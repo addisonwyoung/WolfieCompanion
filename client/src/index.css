@@ -50,6 +50,9 @@
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   color-scheme: light;
+  /* Suppress viewport rubber-banding, without changing normal or nested scrolling.
+     Keep horizontal navigation gestures and component-specific overscroll behavior. */
+  overscroll-behavior-y: none;
   font-size: var(--font-size-body);
   line-height: var(--line-height-body);
 }

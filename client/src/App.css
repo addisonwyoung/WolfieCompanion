@@ -1,5 +1,7 @@
 ﻿.site-header { background: var(--color-surface); border-bottom: 1px solid var(--color-border); }
 .header-inner, main, footer { max-width: 1200px; margin: auto; padding-inline: 40px; }
+/* Preserve normal document scrolling and the header's responsive flow height. */
+.site-header { position: sticky; top: 0; z-index: 900; }
 .header-inner { position: relative; min-height: 88px; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
 .brand { display: flex; align-items: center; gap: 12px; font-size: 19px; text-decoration: none; color: #303037; letter-spacing: -.5px; }
 .brand strong { font-weight: 700; }
