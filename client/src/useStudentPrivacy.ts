@@ -11,7 +11,8 @@ function blockStore(api: StudentPrivacyApi, actor: string | null) {
     if (!active || !actor) return
     if (running) { again ||= force; return running }
     const run = generation, controller = new AbortController()
-    requests.add(controller); publish({ loading: true })
+    // Focus refreshes must not replace a valid snapshot, including a loaded empty list.
+    requests.add(controller); publish({ loading: !initialized })
     running = api.blocks(actor, controller.signal).then(blocks => {
       if (active && run === generation) {
         const outgoing = new Set(blocks.map(row => row.student_id))
@@ -20,7 +21,11 @@ function blockStore(api: StudentPrivacyApi, actor: string | null) {
         publish({ blocks, outgoing, error: '' })
         if (changed) window.dispatchEvent(new Event(privacyChangedEvent))
       }
-    }, error => { if (active && run === generation) publish({ error: 'Blocked students could not be refreshed. Please retry.', ...(privacySessionInvalid(error) ? { blocks: [], outgoing: new Set<string>() } : {}) }) }).finally(() => {
+    }, error => { if (active && run === generation) {
+      const denied = privacySessionInvalid(error) || error?.code === '42501'
+      if (denied) initialized = false
+      publish({ error: 'Blocked students could not be refreshed. Please retry.', ...(denied ? { blocks: [], outgoing: new Set<string>() } : {}) })
+    } }).finally(() => {
       requests.delete(controller); running = null
       if (active && run === generation) publish({ loading: false })
       if (active && again) { again = false; void refresh() }

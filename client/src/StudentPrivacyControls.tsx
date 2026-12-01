@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import DashboardIcon from './DashboardIcon'
 import { useEffect, useRef, useState } from 'react'
 import type { StudentPrivacyController } from './useStudentPrivacy'
 import type { StudentPrivacyApi, WarningContext } from './studentPrivacy'
@@ -34,7 +35,7 @@ export function StudentBlockAction({ privacy, student, name, onBlocked }: { priv
 }
 
 export function BlockedStudentsSection({ privacy }: { privacy: StudentPrivacyController }) {
-  return <details className="panel blocked-students" onToggle={event => { if (event.currentTarget.open) void privacy.refresh() }}><summary><h2>Blocked Students</h2><span className="blocked-students-summary-hint" aria-hidden="true">Manage</span></summary>
+  return <details className="panel blocked-students" onToggle={event => { if (event.currentTarget.open) void privacy.refresh() }}><summary><DashboardIcon kind="shield"/><h2>Blocked Students</h2><span className="connection-chevron" aria-hidden="true">›</span></summary>
     <div className="blocked-students-content">
     <p className="blocked-students-explanation">Only your outgoing blocks appear here. Names were saved when you blocked the student; missing names stay private. Unblocking does not restore friendships or override other restrictions.</p>
     {privacy.loading && <p role="status">Loading blocked students…</p>}

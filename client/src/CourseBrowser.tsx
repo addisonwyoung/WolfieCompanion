@@ -1,4 +1,10 @@
 import { useState } from 'react'
+import DashboardMenu from './DashboardMenu'
+import Compatibility from './Compatibility'
+import DashboardDialog from './DashboardDialog'
+import { Avatar } from './Profile'
+import { formatProfessorName } from './studyGroupPresentation'
+import './Dashboard.css'
 import type { FormEvent } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import ManualClasses from './ManualClasses'
@@ -81,21 +87,21 @@ export default function CourseBrowser({ enrolledCourses, onAddClasses, onEditCou
   return <div className="course-browser">
     <section className="panel courses" aria-labelledby="courses-heading">
       <div className="section-top"><h2 id="courses-heading">Your courses</h2><span className="muted">{enrolledCourses.length} {enrolledCourses.length === 1 ? 'section' : 'sections'}</span></div>
-      <p className="muted">Pick a course section to see who’s learning alongside you.</p>
+      <div className="course-entry-actions">
       <ManualClasses onSave={saveClasses} catalog={professorCatalog} />
-      <ScheduleImportPreview onAddClasses={saveClasses} catalog={professorCatalog} client={client} />
+      <ScheduleImportPreview onAddClasses={saveClasses} catalog={professorCatalog} client={client} /></div>
       {!enrolledCourses.length && <p className="empty-state">No saved classes yet. Enter classes manually or confirm a reviewed schedule.</p>}
       <div className="course-controls">{enrolledCourses.map(course => <div className={`course-control-row${selectedId === course.id ? ' course-control-row-selected' : ''}`} key={course.id}>
         <button className="course-select-button" aria-pressed={selectedId === course.id} onClick={() => onSelect(course.id)}>
-          <span className="course-symbol" aria-hidden="true">{course.code.startsWith('CSE') ? '</>' : '∑'}</span>
-          <strong>{course.code}</strong>{course.section && <span className="course-state">Section {course.section}</span>}{course.professorFirstName && course.professorLastName && <span className="course-state">{course.professorFirstName} {course.professorLastName}</span>}{course.verificationStatus && course.verificationStatus !== 'verified' && <span className="course-state">{course.verificationStatus === 'pending' ? 'Course awaiting verification' : course.verificationStatus === 'rejected' ? 'Course not verified' : 'Legacy class needs confirmation'}</span>}<span className="course-state">{selectedId === course.id ? 'Selected ✓' : course.verificationStatus === 'verified' ? 'View classmates' : 'Verification required'}</span>
+          <strong>{course.code}</strong>{course.section && <span className="course-state">Section {course.section}</span>}{course.professorFirstName && course.professorLastName && <span className="course-state">{formatProfessorName(`${course.professorFirstName} ${course.professorLastName}`)}</span>}{course.verificationStatus && course.verificationStatus !== 'verified' && <span className="course-state">{course.verificationStatus === 'pending' ? 'Course awaiting verification' : course.verificationStatus === 'rejected' ? 'Course not verified' : 'Legacy class needs confirmation'}</span>}<span className="course-state">{selectedId === course.id ? '✓ Selected' : course.verificationStatus === 'verified' ? 'View classmates' : 'Verification required'}</span>
         </button>
-        {course.enrollmentId && (onEditCourse || onRemoveCourse) && <div className="course-management-actions">
-          {onEditCourse && <button type="button" aria-label={`Edit ${course.code}`} title="Edit course" disabled={changeBusy} onClick={() => { setEditRow({ code: course.code, section: course.section ?? '', professor_first_name: course.professorFirstName ?? '', professor_last_name: course.professorLastName ?? '' }); setEditing(course); setChangeMessage('') }}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m4 16.5-.8 4.3 4.3-.8L20 7.5 16.5 4 4 16.5Z"/><path d="m14.8 5.7 3.5 3.5"/></svg></button>}
-          {onRemoveCourse && <button type="button" aria-label={`Delete ${course.code}`} title="Delete course" disabled={changeBusy} onClick={() => { setDeleteTarget(course); setChangeMessage('') }}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 6h18M8 6V4h8v2m3 0-.8 14H5.8L5 6m4 4v6m6-6v6"/></svg></button>}
-        </div>}
+        {course.enrollmentId && (onEditCourse || onRemoveCourse) && <DashboardMenu label={`Actions for ${course.code}`} disabled={changeBusy} actions={[
+          ...(onEditCourse ? [{ label: 'Edit course', icon: 'edit' as const, run: () => { setEditRow({ code: course.code, section: course.section ?? '', professor_first_name: course.professorFirstName ?? '', professor_last_name: course.professorLastName ?? '' }); setEditing(course); setChangeMessage('') } }] : []),
+          ...(onRemoveCourse ? [{ label: 'Delete course', icon: 'trash' as const, destructive: true, run: () => { setDeleteTarget(course); setChangeMessage('') } }] : []),
+        ]}/>}
+
       </div>)}</div>
-      {editing && <div className="course-modal-backdrop" onKeyDown={event => { if (event.key === 'Escape' && !changeBusy) { setEditing(null); setChangeMessage('') } }}><section className="course-modal panel" role="dialog" aria-modal="true" aria-labelledby="edit-course-title"><h2 id="edit-course-title">Edit course</h2><form onSubmit={saveEdit}>
+      {editing && <DashboardDialog labelledBy="edit-course-title" busy={changeBusy} onClose={() => { setEditing(null); setChangeMessage('') }}><h2 id="edit-course-title">Edit course</h2><form onSubmit={saveEdit}>
         <p className="field-help">If this edit changes the course offering, your review for the previous offering will be deleted.</p>
         <label>Course Code<input autoFocus value={editRow.code} disabled={changeBusy} onChange={event => setEditRow(row => ({ ...row, code: event.target.value }))} placeholder="CSE 310" /></label>
         <label>Section<input value={editRow.section} maxLength={20} disabled={changeBusy} onChange={event => setEditRow(row => ({ ...row, section: event.target.value }))} placeholder="01" /></label>
@@ -103,45 +109,47 @@ export default function CourseBrowser({ enrolledCourses, onAddClasses, onEditCou
         <label>Professor Last Name<input value={editRow.professor_last_name} maxLength={80} disabled={changeBusy} onChange={event => setEditRow(row => ({ ...row, professor_last_name: event.target.value }))} /></label>
         {changeMessage && <p role={changeMessage.startsWith('Saving') ? 'status' : 'alert'}>{changeMessage}</p>}
         <div className="course-modal-actions"><button type="button" disabled={changeBusy} onClick={() => { setEditing(null); setChangeMessage('') }}>Cancel</button><button className="primary" type="submit" disabled={changeBusy}>{changeBusy ? 'Saving…' : 'Save changes'}</button></div>
-      </form></section></div>}
-      {deleteTarget && <div className="course-modal-backdrop" onKeyDown={event => { if (event.key === 'Escape' && !changeBusy) { setDeleteTarget(null); setChangeMessage('') } }}><section className="course-modal panel" role="alertdialog" aria-modal="true" aria-labelledby="delete-course-title" aria-describedby="delete-course-description"><h2 id="delete-course-title">Remove {deleteTarget.code}?</h2><p id="delete-course-description">This removes the course from your dashboard. Its assignments, reminders, and your review for that course offering will also be permanently deleted.</p>{changeMessage && <p role={changeMessage.startsWith('Removing') ? 'status' : 'alert'}>{changeMessage}</p>}<div className="course-modal-actions"><button type="button" autoFocus disabled={changeBusy} onClick={() => { setDeleteTarget(null); setChangeMessage('') }}>Keep course</button><button className="danger" type="button" disabled={changeBusy} onClick={() => void confirmDelete()}>{changeBusy ? 'Removing…' : 'Remove course'}</button></div></section></div>}
+      </form></DashboardDialog>}
+      {deleteTarget && <DashboardDialog alert labelledBy="delete-course-title" describedBy="delete-course-description" busy={changeBusy} onClose={() => { setDeleteTarget(null); setChangeMessage('') }}><h2 id="delete-course-title">Remove {deleteTarget.code}?</h2><p id="delete-course-description">This removes the course from your dashboard. Its assignments, reminders, and your review for that course offering will also be permanently deleted.</p>{changeMessage && <p role={changeMessage.startsWith('Removing') ? 'status' : 'alert'}>{changeMessage}</p>}<div className="course-modal-actions"><button type="button" autoFocus disabled={changeBusy} onClick={() => { setDeleteTarget(null); setChangeMessage('') }}>Keep course</button><button className="danger" type="button" disabled={changeBusy} onClick={() => void confirmDelete()}>{changeBusy ? 'Removing…' : 'Remove course'}</button></div></DashboardDialog>}
     </section>
-    {selected && <section className="classmates" aria-label={`${selected.code} student lists`}>
+    {selected && <section className="classmates dashboard-people panel" aria-label={`${selected.code} student lists`}>
       {selected.verificationStatus !== 'verified' ? <div className="panel empty-state">
         <h2>{selected.verificationStatus === 'pending' ? 'Course awaiting verification' : 'Course not verified'}</h2>
         <p className="muted">This course section must be verified before you can view its classmates or recommendations.</p>
       </div> : <>
-      {recommendations && <div className="course-list-switcher" role="group" aria-label={`${selected.code} section ${selected.section ?? ''} people lists`}>
-        <button type="button" aria-pressed={activeList === 'classmates'} onClick={() => setActiveList('classmates')}>Classmates</button>
-        <button type="button" aria-pressed={activeList === 'recommendations'} onClick={() => setActiveList('recommendations')}>Recommendations</button>
+      {recommendations && <div className="course-list-switcher" role="tablist" aria-label={`${selected.code} section ${selected.section ?? ''} people lists`} onKeyDown={event => { if (['ArrowRight','ArrowLeft','Home','End'].includes(event.key)) { event.preventDefault(); const next = event.key === 'Home' ? 'classmates' : event.key === 'End' ? 'recommendations' : activeList === 'classmates' ? 'recommendations' : 'classmates'; setActiveList(next); event.currentTarget.querySelector<HTMLButtonElement>(`[id="${next}-tab"]`)?.focus() } }}>
+        <button type="button" id="classmates-tab" role="tab" aria-controls="course-people-panel" tabIndex={activeList === 'classmates' ? 0 : -1} aria-selected={activeList === 'classmates'} onClick={() => setActiveList('classmates')}>Classmates</button>
+        <button type="button" id="recommendations-tab" role="tab" aria-controls="course-people-panel" tabIndex={activeList === 'recommendations' ? 0 : -1} aria-selected={activeList === 'recommendations'} onClick={() => setActiveList('recommendations')}>Recommendations</button>
       </div>}
+      <div id="course-people-panel" role={recommendations ? 'tabpanel' : undefined} aria-labelledby={recommendations ? `${activeList}-tab` : undefined}>
       {activeList === 'classmates' || !recommendations ? <>
-      <div className="roster-heading" aria-live="polite" aria-atomic="true"><div><p className="eyebrow">SHARED COURSE SECTION</p><h2 id="classmates-heading">Classmates in {selected.code}{selected.section ? ` · Section ${selected.section}` : ''}{selected.professorFirstName && selected.professorLastName ? ` · ${selected.professorFirstName} ${selected.professorLastName}` : ''}</h2></div>{roster.status === 'success' && <span className="count">{classmates.length} {classmates.length === 1 ? 'classmate' : 'classmates'}</span>}</div>
+      <div className="roster-heading" aria-live="polite" aria-atomic="true"><div><h2 id="classmates-heading">Classmates in {selected.code}</h2><p className="muted">{[selected.section ? `Section ${selected.section}` : '', selected.professorFirstName && selected.professorLastName ? formatProfessorName(`${selected.professorFirstName} ${selected.professorLastName}`) : ''].filter(Boolean).join(' · ')}</p></div>{roster.status === 'success' && <span className="count">{classmates.length} {classmates.length === 1 ? 'classmate' : 'classmates'}</span>}</div>
       {roster.status === 'loading' && <p role="status">Loading classmates…</p>}
       {roster.status === 'error' && <div className="panel empty-state"><p role="alert">Unable to load classmates. Please retry.</p><button onClick={onRetry}>Retry classmates</button></div>}
       {roster.status === 'success' && (classmates.length ? <ul className="roster">{classmates.map(student => <li key={student.student_id} className="panel student-card">
-        <h3>{student.name}</h3>{onViewProfile && <button onClick={() => onViewProfile(student.student_id)} aria-label={`View profile of ${student.name}`}>View profile</button>}<p className="student-major">{student.major ?? 'Major not added'}</p>
+        <Avatar name={student.name}/><div className="student-row-identity"><h3>{student.name}</h3><p className="student-major">{student.major ?? 'Major not added'}</p></div>{onViewProfile && <button onClick={() => onViewProfile(student.student_id)} aria-label={`View profile of ${student.name}`}>View profile</button>}
       </li>)}</ul> : <div className="panel empty-state"><h3>No classmates yet</h3><p className="muted">No other students have saved this section yet.</p></div>)}
-      <p className="roster-note">Your name and major are visible to eligible students sharing this current-semester course section. You choose whether to share your year, interests, residence status, and picture in Edit profile. Optional details stay private until shared.</p>
+      <details className="roster-privacy"><summary>About profile visibility</summary><p className="roster-note">Your name and major are visible to eligible students sharing this current-semester course section. You choose whether to share your year, interests, residence status, and picture in Edit profile. Optional details stay private until shared.</p></details>
       </> : <>
-      <div className="roster-heading"><div><p className="eyebrow">COURSE CONNECTIONS</p><h2 id="recommendations-heading">People you may connect with in {selected.code}{selected.section ? ` · Section ${selected.section}` : ''}{selected.professorFirstName && selected.professorLastName ? ` · ${selected.professorFirstName} ${selected.professorLastName}` : ''}</h2></div></div>
+      <div className="roster-heading"><div><h2 id="recommendations-heading">People you may connect with</h2><p className="muted">{[selected.code, selected.section ? `Section ${selected.section}` : '', selected.professorFirstName && selected.professorLastName ? formatProfessorName(`${selected.professorFirstName} ${selected.professorLastName}`) : ''].filter(Boolean).join(' · ')}</p></div></div>
       {recommendations.status === 'loading' && <p role="status">Loading course recommendations…</p>}
       {recommendations.status === 'error' && <div className="panel empty-state"><p role="alert">Unable to load course recommendations. Please retry.</p><button onClick={onRetryRecommendations}>Retry recommendations</button></div>}
       {recommendations.status === 'success' && (rankedRecommendations.length ? <ul className="recommendation-list">{rankedRecommendations.map(candidate => <li key={candidate.student_id} className="panel recommendation-card">
-        <div className="recommendation-title"><h3>{candidate.name}</h3><span className={`recommendation-score ${candidate.score >= 80 ? 'recommendation-score-high' : candidate.score >= 50 ? 'recommendation-score-medium' : 'recommendation-score-low'}`} aria-label={`${candidate.score}% similarity`}>{candidate.score}%</span></div>
+        <div className="recommendation-identity"><Avatar name={candidate.name}/><div><h3>{candidate.name}</h3>{candidate.major && <p className="student-major">{candidate.major}</p>}</div></div>
+        <Compatibility score={candidate.score} name={candidate.name}/>
         <div className="recommendation-common" aria-label="Things in common">
-          <p className="recommendation-common-heading">Things in Common:</p>
+          <p className="recommendation-common-heading">Things in common</p>
           {candidate.sharedMajor && <p className="recommendation-detail">Major: {candidate.sharedMajor}</p>}
           <p className="recommendation-detail">Courses: {candidate.sharedCourses.length ? candidate.sharedCourses.join(', ') : 'None'}</p>
-          {candidate.sharedInterests?.length ? <p className="recommendation-detail">Interests: {candidate.sharedInterests.join(', ')}</p> : null}
+          {candidate.sharedInterests?.length ? <p className="recommendation-detail">Interests: {candidate.sharedInterests.join(' · ')}</p> : null}
           {candidate.sharedYear && <p className="recommendation-detail">Academic year: {candidate.sharedYear}</p>}
           {candidate.sharedResidenceStatus && <p className="recommendation-detail">Residence: {candidate.sharedResidenceStatus}</p>}
         </div>
         {(() => {
           const relationship = relationshipById.get(candidate.student_id)?.relationship ?? 'none'
           const busy = friendActionBusy.has(candidate.student_id)
-          if (relationship === 'outgoing_pending') return <p role="status" className="friend-status">Friend request sent</p>
-          if (relationship === 'incoming_pending') return <button type="button" className="respond-friend-request-button" onClick={onOpenFriendRequests}>Respond to friend request</button>
+          if (relationship === 'outgoing_pending') return <div className="recommendation-actions"><p role="status" className="friend-status recommendation-request-sent"><span aria-hidden="true">✓ </span>Friend request sent</p>{onViewProfile && <button type="button" className="recommendation-profile-button" aria-label={`View profile of ${candidate.name}`} onClick={() => onViewProfile(candidate.student_id)}>View profile</button>}</div>
+          if (relationship === 'incoming_pending') return <div className="recommendation-actions"><button type="button" className="respond-friend-request-button" onClick={onOpenFriendRequests}>Respond to friend request</button>{onViewProfile && <button type="button" className="recommendation-profile-button" aria-label={`View profile of ${candidate.name}`} onClick={() => onViewProfile(candidate.student_id)}>View profile</button>}</div>
           if (relationship === 'accepted') return <p role="status" className="friend-status">Friends</p>
           const label = busy ? 'Sending friend request' : relationship === 'declined' ? 'Send friend request again' : 'Add friend'
           return <div className="recommendation-actions">
@@ -153,7 +161,7 @@ export default function CourseBrowser({ enrolledCourses, onAddClasses, onEditCou
           </div>
         })()}
       </li>)}</ul> : <div className="panel empty-state"><h3>No recommendations yet</h3><p className="muted">No other students that you are not currently friends with have saved this section.</p></div>)}
-      </>}
+      </>}</div>
       </>}
     </section>}
   </div>

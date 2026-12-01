@@ -1,3 +1,4 @@
+import './academicDialogSupport'
 import { StrictMode } from 'react'
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
@@ -32,13 +33,13 @@ test('private mode starts from server truth, retains failed drafts and independe
   const save = vi.fn().mockRejectedValueOnce(new Error('Offline')).mockResolvedValue(undefined)
   const { rerender } = render(<Profile profile={profile} onSave={save} />)
   expect(screen.getByRole('status', { name: 'Profile visibility' })).toHaveTextContent('Private')
-  fireEvent.click(screen.getByRole('button', { name: 'Edit profile' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Edit profile' }));fireEvent.click(screen.getByRole('tab',{name:'Privacy & messaging'}))
   const toggle = screen.getByRole('switch', { name: 'Private Mode' })
   expect(toggle).toBeChecked(); fireEvent.click(toggle)
-  fireEvent.click(screen.getByRole('button', { name: 'Save', exact: true }))
+  fireEvent.click(screen.getByRole('button', { name:'Save changes',exact:true }))
   await screen.findByText('Offline'); expect(toggle).not.toBeChecked()
   expect(screen.getByRole('status', { name: 'Profile save status' })).toBeEmptyDOMElement()
-  fireEvent.click(screen.getByRole('button', { name: 'Save', exact: true }))
+  fireEvent.click(screen.getByRole('button', { name:'Save changes',exact:true }))
   await screen.findByRole('button', { name: 'Edit profile' })
   expect(save.mock.calls[1][0]).toMatchObject({ is_private: false, dm_permission: 'friends_only', allow_group_additions: false, share_avatar: false })
   rerender(<Profile profile={{ ...profile, is_private: false }} onSave={save} />)
@@ -275,13 +276,13 @@ test.each([false,true])('blocked settings expand and collapse with populated=%s,
 test('private switch is labeled and described, and draft changes do not claim persisted state while saving',async()=>{
  const pending=deferred<void>(),save=vi.fn(()=>pending.promise)
  render(<Profile profile={{...profile,is_private:false}} onSave={save}/>)
- fireEvent.click(screen.getByRole('button',{name:'Edit profile'}))
+ fireEvent.click(screen.getByRole('button',{name:'Edit profile'}));fireEvent.click(screen.getByRole('tab',{name:'Privacy & messaging'}))
  const control=screen.getByRole('switch',{name:'Private Mode'})
  expect(control).not.toBeChecked();expect(control).toHaveAccessibleDescription(/Private Mode hides you/)
  expect(screen.getAllByRole('switch')).toHaveLength(6)
  fireEvent.click(control);expect(control).toBeChecked();expect(save).not.toHaveBeenCalled()
  expect(screen.getByRole('status', { name: 'Profile visibility' })).toHaveTextContent('Public')
- fireEvent.click(screen.getByRole('button',{name:'Save',exact:true}));expect(control).toBeDisabled()
+ fireEvent.click(screen.getByRole('button',{name:'Save changes',exact:true}));expect(control).toBeDisabled()
  expect(screen.getByRole('status', { name: 'Profile visibility' })).toHaveTextContent('Public')
  await act(async()=>pending.reject(new Error('Save unavailable')))
  expect(await screen.findByRole('alert')).toHaveTextContent('Save unavailable');expect(control).toBeEnabled();expect(control).toBeChecked()

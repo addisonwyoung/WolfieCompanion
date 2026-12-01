@@ -192,8 +192,8 @@ try {
  await click(button('Recipient settings'));await click(`Array.from(document.querySelectorAll('button')).find(e=>e.textContent.includes('Edit profile'))`);
  for(const width of [1280,768,375]){
  await send('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width===375});
- await until(()=>evaluate('!!document.querySelector(".profile input:not([type=checkbox])")'));
- await click(q('.profile input:not([type=checkbox])'));
+ await until(()=>evaluate('!!document.querySelector(".profile-editor-dialog #name")'));
+ await click(q('.profile-editor-dialog #name'));
  assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'),true,'profile overflow');
  assert.equal(await evaluate('getComputedStyle(document.activeElement).outlineStyle'),'none');assert.equal(await evaluate('getComputedStyle(document.activeElement).borderColor'),'rgb(173, 35, 52)','shared profile focus border');
  await screenshot(`profile-${width}.png`);
