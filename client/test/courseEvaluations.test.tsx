@@ -193,7 +193,9 @@ test('edits a saved review from a past offering without current enrollment', asy
   await waitFor(() => expect(screen.getByText('average hours / week').parentElement).toHaveTextContent('12.0'))
   expect(screen.getByText('average difficulty').parentElement).toHaveTextContent('5.0 / 5')
   expect(screen.getByText('average class rating').parentElement).toHaveTextContent('2.0 / 5')
-  expect(screen.getByRole('meter', { name: /No would you recommend/ })).toHaveAttribute('aria-valuenow', '1')
+  expect(screen.getByRole('progressbar', { name: 'Students who would recommend this class' })).toHaveAttribute('aria-valuenow', '0')
+  expect(screen.getByText('0', { selector: '.recommendation-vote-yes strong' })).toBeInTheDocument()
+  expect(screen.getByText('1', { selector: '.recommendation-vote-no strong' })).toBeInTheDocument()
   expect(screen.getByText('review').parentElement).toHaveTextContent('1')
 })
 

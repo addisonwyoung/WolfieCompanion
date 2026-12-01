@@ -2,11 +2,33 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { summarizeEvaluations } from './evaluationData'
 import type { CourseOffering } from './evaluationData'
 import type { CourseEvaluation } from './evaluationData'
+import { CourseEvaluationArtwork } from './CourseEvaluationArtwork'
 import { DuplicateCourseReviewError } from './courseReviews'
 import type { CatalogCourse, CourseReviewApi, OwnedCourseReview } from './courseReviews'
 
 interface BarValue { label: string; count: number; tone?: 'yes' | 'no' }
 type CatalogOnlyOffering = CourseOffering & { catalogOnly: true }
+
+function EvaluationStat({ icon, value, label }: { icon: 'clock' | 'star' | 'difficulty' | 'reviews'; value: string; label: string }) {
+  return <div className="evaluation-stat">
+    <span className="evaluation-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+      {icon === 'clock' && <><circle cx="12" cy="12" r="8.5" /><path d="M12 7v5l3.2 2" /></>}
+      {icon === 'star' && <path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9L12 3Z" />}
+      {icon === 'difficulty' && <><path d="M4.8 18a9 9 0 1 1 14.4 0" /><path d="m12 13 4-4" /><circle cx="12" cy="13" r="1.2" /></>}
+      {icon === 'reviews' && <><path d="M5 4.5h13a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-8l-5 3v-3a2 2 0 0 1-2-2v-10a2 2 0 0 1 2-2Z" /><path d="M8 9h8M8 13h6" /></>}
+    </svg></span>
+    <strong>{value}</strong><span>{label}</span>
+  </div>
+}
+
+function ReviewMetadata({ evaluation }: { evaluation: Pick<CourseEvaluation, 'weeklyHours' | 'difficulty' | 'classRating' | 'wouldRecommend'> }) {
+  return <div className="review-metadata" aria-label="Review ratings">
+    <span className="review-metadata-pill">{evaluation.weeklyHours} hours/week</span>
+    <span className="review-metadata-pill">Difficulty {evaluation.difficulty}/5</span>
+    {evaluation.classRating != null && <span className="review-metadata-pill">Class rating {evaluation.classRating}/5</span>}
+    {evaluation.wouldRecommend != null && <span className={`review-metadata-pill ${evaluation.wouldRecommend ? 'review-recommend-yes' : 'review-recommend-no'}`}>Would recommend: {evaluation.wouldRecommend ? 'Yes' : 'No'}</span>}
+  </div>
+}
 
 function catalogOnlyOffering(course: CatalogCourse, professor?: CatalogCourse['professors'][number]): CatalogOnlyOffering {
   const professorName = professor ? `${professor.firstName} ${professor.lastName}` : ''
@@ -38,6 +60,29 @@ function ReviewBarChart({ title, id, rows }: { title: string; id: string; rows: 
       <strong>{row.count}</strong>
     </div>)}
     <p className="field-help">{total} {total === 1 ? 'response' : 'responses'}</p>
+  </section>
+}
+
+function RecommendationChart({ yes, no }: { yes: number; no: number }) {
+  const total = yes + no
+  const percentage = total ? Math.round(yes / total * 100) : 0
+  return <section className="review-chart recommendation-chart" aria-labelledby="recommendation-chart-heading">
+    <div className="recommendation-chart-body">
+      <div className="recommendation-chart-copy">
+        <h3 id="recommendation-chart-heading">Would recommend</h3>
+        <div className="recommendation-vote-counts">
+          <span className="recommendation-vote-count recommendation-vote-yes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10v11H4a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1h3Z" /><path d="m7 10 4-7a2 2 0 0 1 2 2l-1 5h6a2 2 0 0 1 2 2l-2 7a2 2 0 0 1-2 2H7" /></svg><strong>{yes}</strong><span>Yes</span></span>
+          <span className="recommendation-vote-count recommendation-vote-no"><svg viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(180 12 12)"><path d="M7 10v11H4a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1h3Z" /><path d="m7 10 4-7a2 2 0 0 1 2 2l-1 5h6a2 2 0 0 1 2 2l-2 7a2 2 0 0 1-2 2H7" /></g></svg><strong>{no}</strong><span>No</span></span>
+        </div>
+      </div>
+      <div className="recommendation-chart-progress" role="progressbar" aria-label="Students who would recommend this class" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percentage} aria-valuetext={total ? `${percentage}% of ${total} responses` : 'No recommendation responses yet'}>
+        <svg viewBox="0 0 100 100" aria-hidden="true">
+          <circle className="recommendation-chart-track" cx="50" cy="50" r="41" pathLength="100" />
+          <circle className="recommendation-chart-fill" cx="50" cy="50" r="41" pathLength="100" strokeDasharray={`${percentage} ${100 - percentage}`} />
+        </svg>
+        <strong>{total ? `${percentage}%` : '—'}</strong>
+      </div>
+    </div>
   </section>
 }
 
@@ -325,10 +370,17 @@ export default function CourseEvaluations({ api }: { api: CourseReviewApi }) {
   }
 
   return <section className="evaluation-view" aria-labelledby="evaluation-heading">
-    <div className="evaluation-intro"><div className="evaluation-intro-copy"><p className="eyebrow">COURSE EXPERIENCES</p><h1 id="evaluation-heading">Compare course offerings.</h1><p>Browse anonymous course reviews and share one review per offering.</p></div>{(canReviewSelected || submittedReview) && <button className="go-to-review-button" type="button" onClick={() => submissionPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>Go to your review</button>}</div>
+    <header className="evaluation-intro">
+      <CourseEvaluationArtwork />
+      <div className="evaluation-intro-copy">
+        <p className="eyebrow">COURSE EXPERIENCES</p>
+        <h1 id="evaluation-heading">Compare course offerings.</h1>
+        <p>Browse anonymous course reviews and share one review per offering.</p>
+      </div>
+    </header>
     <div className="evaluation-layout">
       <section className="panel offering-panel" aria-labelledby="offerings-heading">
-        <h2 id="offerings-heading">Published offerings</h2>
+        <h2 id="offerings-heading">Course Evaluations</h2>
         {offeringsError && <div className="error" role="alert"><p>Course offerings could not be loaded.</p><button type="button" onClick={() => setOfferingsAttempt(value => value + 1)}>Retry offerings</button></div>}
         {!offeringsError && offerings.length === 0 && <p className="muted" role="status">{offeringsAttempt === 0 ? 'Loading published offerings…' : 'No catalog-verified offerings are available yet.'}</p>}
         <div className="offering-tabs" role="tablist" aria-label="Course offering lists">
@@ -367,20 +419,25 @@ export default function CourseEvaluations({ api }: { api: CourseReviewApi }) {
       <div className="evaluation-content" aria-live="polite">
         <section className="panel summary-panel" aria-labelledby="selected-offering-heading">
           {!selected ? <><p className="eyebrow">SELECTED OFFERING</p><h2 id="selected-offering-heading">Select a course offering</h2><p className="muted">Verified offerings will appear here once available.</p></> : <>
-          <p className="eyebrow">SELECTED OFFERING</p><h2 id="selected-offering-heading">{selected.code}: {selected.title}</h2>
+          <p className="eyebrow">SELECTED OFFERING</p><div className="selected-offering-heading-row"><h2 id="selected-offering-heading">{selected.code}: {selected.title}</h2>{(canReviewSelected || submittedReview) && <button className="go-to-review-button" type="button" onClick={() => submissionPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>Go to your review</button>}</div>
           {selectedIsCatalogOnly ? <><p className="muted">{selected.professor && `${selected.professor} · `}Fall 2026</p><p className="muted">This course is in the catalog, but no verified section offering is available yet.</p></> : <p className="muted">{selected.professor}{selected.section ? ` · Section ${selected.section}` : ''} · {selected.semester} {selected.year}</p>}
           {loadState === 'loading' && <p role="status">Loading course reviews…</p>}
           {loadState === 'error' && <div className="error" role="alert"><p>Saved course reviews could not be loaded.</p><button type="button" onClick={() => setLoadAttempt(value => value + 1)}>Retry reviews</button></div>}
-          {averages ? <div className="evaluation-stats"><div><strong>{averages.hours.toFixed(1)}</strong><span>average hours / week</span></div><div><strong>{averages.difficulty.toFixed(1)} / 5</strong><span>average difficulty</span></div>{averageClassRating !== null && <div><strong>{averageClassRating.toFixed(1)} / 5</strong><span>average class rating</span></div>}<div><strong>{ordinaryReviews.length}</strong><span>{ordinaryReviews.length === 1 ? 'review' : 'reviews'}</span></div></div> : loadState === 'catalog' ? <div className="empty-state no-reviews" role="status"><h3>No verified offering yet</h3><p>You can browse this catalog course here. Reviews become available when a professor and section offering is verified.</p></div> : loadState === 'ready' && flaggedReviews.length === 0 ? <div className="empty-state no-reviews" role="status"><h3>No evaluations yet</h3><p>Be the first to share an anonymous review for this offering.</p></div> : null}
+          {averages ? <div className="evaluation-stats">
+            <EvaluationStat icon="clock" value={averages.hours.toFixed(1)} label="average hours / week" />
+            <EvaluationStat icon="difficulty" value={`${averages.difficulty.toFixed(1)} / 5`} label="average difficulty" />
+            {averageClassRating !== null && <EvaluationStat icon="star" value={`${averageClassRating.toFixed(1)} / 5`} label="average class rating" />}
+            <EvaluationStat icon="reviews" value={String(ordinaryReviews.length)} label={ordinaryReviews.length === 1 ? 'review' : 'reviews'} />
+          </div> : loadState === 'catalog' ? <div className="empty-state no-reviews" role="status"><h3>No verified offering yet</h3><p>You can browse this catalog course here. Reviews become available when a professor and section offering is verified.</p></div> : loadState === 'ready' && flaggedReviews.length === 0 ? <div className="empty-state no-reviews" role="status"><h3>No evaluations yet</h3><p>Be the first to share an anonymous review for this offering.</p></div> : null}
           {ordinaryReviews.length > 0 && <div className="review-chart-grid">
-            <ReviewBarChart title="Would you recommend this class?" id="recommendation-chart-heading" rows={[{ label: 'Yes', count: recommendYes, tone: 'yes' }, { label: 'No', count: recommendNo, tone: 'no' }]} />
-            <ReviewBarChart title="Difficulty rating (out of 5)" id="difficulty-chart-heading" rows={difficultyDistribution} />
+            <RecommendationChart yes={recommendYes} no={recommendNo} />
             <ReviewBarChart title="Class rating (out of 5)" id="class-rating-chart-heading" rows={classRatingDistribution} />
+            <ReviewBarChart title="Difficulty rating (out of 5)" id="difficulty-chart-heading" rows={difficultyDistribution} />
           </div>}
           {(currentEvaluations.length > 0 || loadState === 'ready') && <>
             <h3 className="review-heading">Anonymous reviews</h3>
-            {ordinaryReviews.length ? <ul className="review-list">{ordinaryReviews.map(item => <li key={item.id}><p>{item.review || 'No written comment provided.'}</p><span>{item.weeklyHours} hours/week · Difficulty {item.difficulty}/5{item.classRating == null ? '' : ` · Class rating ${item.classRating}/5`}{item.wouldRecommend == null ? '' : ` · Would recommend: ${item.wouldRecommend ? 'Yes' : 'No'}`}</span></li>)}</ul> : <p className="muted review-empty-note">No appropriate reviews to display yet.</p>}
-            {flaggedReviews.length > 0 && <details className="flagged-reviews"><summary>Flagged reviews ({flaggedReviews.length})</summary><p className="field-help">These reviews may contain personal or otherwise inappropriate content. Use your judgment when reading them.</p><ul className="review-list">{flaggedReviews.map(item => <li key={item.id}><p>{item.review || 'No written comment provided.'}</p><span>{item.weeklyHours} hours/week · Difficulty {item.difficulty}/5{item.classRating == null ? '' : ` · Class rating ${item.classRating}/5`}{item.wouldRecommend == null ? '' : ` · Would recommend: ${item.wouldRecommend ? 'Yes' : 'No'}`}</span></li>)}</ul></details>}
+            {ordinaryReviews.length ? <ul className="review-list">{ordinaryReviews.map(item => <li key={item.id}><p>{item.review || 'No written comment provided.'}</p><ReviewMetadata evaluation={item} /></li>)}</ul> : <p className="muted review-empty-note">No appropriate reviews to display yet.</p>}
+            {flaggedReviews.length > 0 && <details className="flagged-reviews"><summary>Flagged reviews ({flaggedReviews.length})</summary><p className="field-help">These reviews may contain personal or otherwise inappropriate content. Use your judgment when reading them.</p><ul className="review-list">{flaggedReviews.map(item => <li key={item.id}><p>{item.review || 'No written comment provided.'}</p><ReviewMetadata evaluation={item} /></li>)}</ul></details>}
           </>}
           </>}
         </section>
@@ -392,7 +449,7 @@ export default function CourseEvaluations({ api }: { api: CourseReviewApi }) {
             <ul className="review-list" aria-label="Your published anonymous review"><li className="own-review-card">
               <div className="own-review-content">
                 <p>{submittedReview.review || 'No written comment provided.'}</p>
-                <span>{submittedReview.weeklyHours} hours/week · Difficulty {submittedReview.difficulty}/5{submittedReview.classRating == null ? '' : ` · Class rating ${submittedReview.classRating}/5`}{submittedReview.wouldRecommend == null ? '' : ` · Would recommend: ${submittedReview.wouldRecommend ? 'Yes' : 'No'}`}</span>
+                <ReviewMetadata evaluation={submittedReview} />
               </div>
               <div className="own-review-actions">
                 <button className="review-icon-button" type="button" aria-label="Edit review" title="Edit review" onClick={() => beginEdit(submittedReview)} disabled={isManagingReview}>
@@ -421,7 +478,7 @@ export default function CourseEvaluations({ api }: { api: CourseReviewApi }) {
             {errors.difficulty && <p id="difficulty-error" className="error">{errors.difficulty}</p>}
             <label htmlFor="review-class-rating">Class rating</label><select id="review-class-rating" value={classRating} onChange={event => setClassRating(event.target.value)} aria-invalid={Boolean(errors.classRating)} aria-describedby={errors.classRating ? 'class-rating-error' : undefined}><option value="">Select a rating</option><option value="1">1 — Strongly disliked it</option><option value="2">2 — Didn’t like it</option><option value="3">3 — It was okay</option><option value="4">4 — Really liked it</option><option value="5">5 — Loved it!</option></select>
             {errors.classRating && <p id="class-rating-error" className="error">{errors.classRating}</p>}
-            <fieldset className="review-take-again"><legend>Would you recommend this class?</legend><label><input type="radio" name="review-recommend" value="yes" checked={wouldRecommend === 'yes'} onChange={event => setWouldRecommend(event.target.value)} /> Yes</label><label><input type="radio" name="review-recommend" value="no" checked={wouldRecommend === 'no'} onChange={event => setWouldRecommend(event.target.value)} /> No</label></fieldset>
+            <fieldset className="review-take-again"><legend>Would you recommend this class?</legend><label className={`review-choice review-choice-yes${wouldRecommend === 'yes' ? ' is-selected' : ''}`}><input type="radio" name="review-recommend" value="yes" checked={wouldRecommend === 'yes'} onChange={event => setWouldRecommend(event.target.value)} /><span>Yes</span></label><label className={`review-choice review-choice-no${wouldRecommend === 'no' ? ' is-selected' : ''}`}><input type="radio" name="review-recommend" value="no" checked={wouldRecommend === 'no'} onChange={event => setWouldRecommend(event.target.value)} /><span>No</span></label></fieldset>
             {errors.wouldRecommend && <p className="error">{errors.wouldRecommend}</p>}
             <label htmlFor="review-text">Written review</label><textarea id="review-text" rows={5} maxLength={1000} value={review} onChange={event => setReview(event.target.value)} aria-invalid={Boolean(errors.review)} aria-describedby={errors.review ? 'review-error' : 'review-count'} />
             {errors.review ? <p id="review-error" className="error">{errors.review}</p> : <p id="review-count" className="field-help">{review.length}/1,000 characters. Written review is optional.</p>}
