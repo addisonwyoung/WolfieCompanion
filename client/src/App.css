@@ -620,3 +620,17 @@ button.academic-destructive:hover { background: #861a2a; }
 
 .group-membership-feedback { margin-top: 12px; padding: 12px; border: 1px solid #e4bec5; border-radius: 8px; background: #fcf1f1; font-size: 12px; }
 .group-membership-feedback button { min-height: 36px; padding: 6px 10px; font-size: 12px; margin: 8px 6px 0 0; }
+/* Shared form rhythm: native controls retain validation and keyboard semantics. */
+:root { --focus-color:#ad2334; --focus-halo:#ad233418; }
+label { line-height:1.5; }
+label > :is(input:not([type=checkbox]):not([type=radio]),select,textarea) { margin-top:7px; }
+input:not([type=checkbox]):not([type=radio]),select,textarea { line-height:1.5; border-color:#c8c8ce; }
+:root body :is(input,select,textarea,button,summary,a):focus-visible { outline:2px solid var(--focus-color); outline-offset:2px; box-shadow:0 0 0 4px var(--focus-halo); }
+:root body :is(input:not([type=checkbox]):not([type=radio]),select,textarea):focus-visible { border-color:var(--focus-color); outline:none; box-shadow:0 0 0 3px var(--focus-halo); }
+:root body [aria-invalid=true] { border-color:#a1192b; }
+.profile-toggle input:focus-visible + .profile-toggle-track { outline:2px solid var(--focus-color); outline-offset:3px; }
+@media(forced-colors:active) { :root body :is(input,select,textarea,button,summary,a):focus-visible { outline:2px solid Highlight; box-shadow:none; } }
+/* Existing grid/flex labels already provide their own 7–8px control gap. */
+:is(.course-modal,.schedule-import,.class-entry-fields,.professor-picker,.professor-other-fields,.group-picker) label > :is(input:not([type=checkbox]):not([type=radio]),select,textarea) { margin-top:0; }
+:where(h1,h2,h3,h4) + p { margin-top:8px; }
+@media(forced-colors:active) { :root body :is(input:not([type=checkbox]):not([type=radio]),select,textarea):focus-visible { outline:2px solid Highlight; box-shadow:none; } }
