@@ -1,0 +1,187 @@
+/* Planner presentation uses the shared foundation; scheduling and dialog behavior stay in their components. */
+.academic-items { padding-bottom:12px; color:var(--color-text); }
+.academic-items .academic-intro { padding:32px 0 24px; gap:24px; }
+.academic-items .academic-intro .eyebrow { color:var(--color-brand); font-size:11px; font-weight:600; letter-spacing:.1em; margin-bottom:10px; }
+.academic-items .academic-intro h1 { font-size:clamp(27px,3vw,34px); line-height:1.25; letter-spacing:-.8px; margin:0; }
+.academic-items .academic-intro .muted { margin-top:10px; font-size:14px; color:var(--color-text-secondary); }
+.academic-items .academic-intro > button { display:inline-flex; align-items:center; justify-content:center; gap:6px; padding:11px 18px; font-size:14px; border-radius:var(--radius-control); font-weight:500; }
+.academic-items .academic-view-tabs { display:flex; gap:26px; width:100%; margin:0 0 20px; padding:0; border:0; border-bottom:1px solid var(--color-border); border-radius:0; background:transparent; }
+.academic-items .academic-view-tabs [role=tab] { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-width:0; padding:12px 2px 14px; border:0; border-radius:0; color:var(--color-text-secondary); background:transparent; font-size:14px; font-weight:500; box-shadow:none; }
+.academic-items .academic-view-tabs [role=tab]:hover { color:var(--color-text); background:transparent; }
+.academic-items .academic-view-tabs [aria-selected=true] { color:var(--color-brand); box-shadow:inset 0 -2px var(--color-brand); background:transparent; font-weight:600; }
+.academic-items .academic-filters { display:flex; align-items:end; flex-wrap:wrap; gap:16px; padding:18px 20px; margin-bottom:24px; border:1px solid var(--color-border); border-radius:var(--radius-card); background:var(--color-surface); }
+.academic-items .academic-filters > label { flex:1 1 180px; color:var(--color-text-secondary); font-size:12px; font-weight:500; }
+.academic-items .academic-filters select { margin-top:7px; border-color:var(--color-border); background-color:var(--color-surface); font-size:14px; min-height:44px; }
+.academic-items .academic-status-filter { gap:3px; padding:4px; min-height:44px; border:1px solid var(--color-border); border-radius:var(--radius-control); background:var(--color-canvas); }
+.academic-items .academic-status-filter button { padding:7px 13px; min-height:34px; font-size:13px; font-weight:500; color:var(--color-text-secondary); border:0; }
+.academic-items .academic-status-filter button[aria-pressed=true] { color:var(--color-brand); background:var(--color-selected); box-shadow:none; }
+.academic-items .academic-feedback { margin-bottom:12px; padding:0; color:var(--color-text-secondary); }
+.academic-items .academic-feedback[role=alert] { color:var(--color-error); }
+.academic-items .academic-section { margin-top:24px; }
+.academic-items .academic-group-heading { gap:9px; margin:0 0 12px; }
+.academic-items .academic-group { font-size:15px; font-weight:600; letter-spacing:0; color:var(--color-text); }
+.academic-items .academic-group-count { padding:2px 8px; background:var(--color-border); color:var(--color-text-secondary); font-size:11px; font-weight:500; }
+.academic-items .academic-overdue .academic-group { color:var(--color-error); }
+.academic-items .academic-overdue .academic-group-count { background:var(--color-selected); color:var(--color-brand); }
+.academic-items .academic-today .academic-group-count { background:var(--color-sage); color:var(--color-success); }
+.academic-items .academic-list { border:1px solid var(--color-border); border-radius:var(--radius-card); background:var(--color-surface); box-shadow:var(--shadow-card); }
+.academic-items .academic-row { padding:16px 14px 16px 10px; gap:12px; }
+.academic-items .academic-row + .academic-row { border-top-color:var(--color-border); }
+.academic-items .academic-completion input { width:18px; height:18px; accent-color:var(--color-success); }
+.academic-items .academic-row h3 { font-size:15px; font-weight:600; line-height:1.45; color:var(--color-text); }
+.academic-items .academic-row-meta { gap:6px 10px; margin-top:7px; color:var(--color-text-secondary); font-size:12px; }
+.academic-items .academic-type { padding:3px 8px; border-radius:5px; font-size:11px; font-weight:500; }
+.academic-items .academic-type-assignment { background:var(--color-sage); color:#405B3A; }
+.academic-items .academic-type-exam { background:var(--color-selected); color:var(--color-brand); }
+.academic-items .academic-type-quiz { background:var(--color-blue); color:#375D82; }
+.academic-items .academic-type-project { background:var(--color-lavender); color:#655080; }
+.academic-items .academic-deadline { font-size:13px; color:var(--color-text); line-height:1.5; gap:3px; }
+.academic-items .academic-deadline > span { font-size:12px; color:var(--color-text-secondary); }
+.academic-items .academic-overdue .academic-deadline > time { color:var(--color-error); }
+.academic-items .academic-completed .academic-row h3 { color:var(--color-text-secondary); text-decoration:line-through; text-decoration-thickness:1px; }
+.academic-items .academic-actions-trigger { color:var(--color-text-secondary); }
+.academic-items .academic-actions-trigger:hover,.academic-items .academic-actions-trigger[aria-expanded=true] { background:var(--color-hover); border-color:transparent; }
+.academic-items .academic-menu { padding:6px; border-color:var(--color-border); border-radius:var(--radius-menu); background:var(--color-surface); box-shadow:var(--shadow-floating); }
+.academic-items .academic-menu button { padding:10px 12px; font-weight:400; }
+.academic-items .academic-menu-danger { color:var(--color-error); }
+.academic-items .academic-time-note { font-size:12px; margin:24px 0 8px; color:var(--color-text-secondary); }
+.academic-items .empty-state { padding:38px 24px; border:1px dashed var(--color-border-control); border-radius:var(--radius-card); background:var(--color-surface-subtle); color:var(--color-text-secondary); box-shadow:none; }
+
+/* The calendar shares the agenda's neutral surfaces and coursework type colors. */
+.academic-items .academic-calendar { margin-top:8px; }
+.academic-items .calendar-toolbar { margin-bottom:18px; gap:16px; }
+.academic-items .calendar-toolbar .eyebrow { color:var(--color-text-secondary); font-size:10px; letter-spacing:.08em; font-weight:500; margin-bottom:6px; }
+.academic-items .calendar-toolbar h2 { font-size:22px; letter-spacing:-.4px; font-weight:600; }
+.academic-items .calendar-navigation { gap:6px; }
+.academic-items .calendar-navigation button { border-color:var(--color-border); background:var(--color-surface); min-width:42px; font-size:13px; }
+.academic-items .calendar-navigation button:hover { background:var(--color-hover); }
+.academic-items .calendar-month { background:var(--color-surface); border-collapse:separate; border-spacing:0; border:1px solid var(--color-border); border-radius:var(--radius-card); overflow:hidden; box-shadow:var(--shadow-card); }
+.academic-items .calendar-month th { padding:13px 4px; background:var(--color-surface-subtle); color:var(--color-text-secondary); font-size:11px; font-weight:500; border-bottom:1px solid var(--color-border); }
+.academic-items .calendar-month td { height:130px; padding:6px; border:0; border-right:1px solid var(--color-border); border-bottom:1px solid var(--color-border); }
+.academic-items .calendar-month td:last-child { border-right:0; }
+.academic-items .calendar-month tr:last-child td { border-bottom:0; }
+.academic-items .calendar-month .calendar-padding { background:var(--color-canvas); }
+.academic-items .calendar-month .calendar-selected { background:var(--color-surface-subtle); }
+.academic-items .calendar-day { color:var(--color-text); font-size:12px; font-weight:500; border-radius:8px; }
+.academic-items .calendar-day[aria-pressed=true] { background:var(--color-selected); color:var(--color-brand); }
+.academic-items .calendar-day[aria-current=date] { color:var(--color-brand); border-color:var(--color-brand); font-weight:600; }
+.academic-items .calendar-events { gap:5px; }
+.academic-items .calendar-event { gap:4px; padding:8px; border:0; border-radius:6px; background:var(--color-sage); color:var(--color-text); font-size:12px; }
+.academic-items .calendar-event-type-exam { background:var(--color-selected); }
+.academic-items .calendar-event-type-quiz { background:var(--color-blue); }
+.academic-items .calendar-event-type-project { background:var(--color-lavender); }
+.academic-items .calendar-event:hover { box-shadow:inset 0 0 0 1px var(--color-border-control); }
+.academic-items .calendar-event-title { font-weight:600; }
+.academic-items .calendar-event-meta,.academic-items .calendar-event-time { color:var(--color-text-secondary); font-size:10px; }
+.academic-items .calendar-event-status { font-size:10px; font-weight:500; color:var(--color-text-secondary); }
+.academic-items .calendar-event-overdue .calendar-event-status { color:var(--color-error); }
+.academic-items .calendar-event-completed .calendar-event-status { color:var(--color-success); }
+.academic-items .calendar-empty { color:var(--color-text-secondary); font-size:14px; }
+.academic-items .calendar-day-detail { padding:20px; border:1px solid var(--color-border); border-radius:var(--radius-card); background:var(--color-surface); }
+.academic-items .calendar-day-detail h3 { font-size:15px; font-weight:600; }
+
+/* Keep native dialogs, focus management, validation and reminder choices intact. */
+.academic-items .academic-dialog { font-family:var(--font-body); color:var(--color-text); border-color:var(--color-border); border-radius:var(--radius-card); background:var(--color-surface); box-shadow:var(--shadow-floating); }
+.academic-items .academic-dialog::backdrop { background:rgba(48,44,40,.35); backdrop-filter:blur(2px); }
+.academic-items .academic-dialog-header { padding:24px; border-bottom-color:var(--color-border); }
+.academic-items .academic-dialog-header .eyebrow { color:var(--color-text-secondary); font-size:10px; letter-spacing:.08em; }
+.academic-items .academic-dialog-header h2 { font-size:22px; font-weight:600; letter-spacing:-.4px; }
+.academic-items .academic-close { color:var(--color-text-secondary); background:transparent; }
+.academic-items .academic-dialog-body { padding:12px 24px 24px; }
+.academic-items .academic-dialog label { font-size:13px; color:var(--color-text-secondary); font-weight:500; }
+.academic-items .academic-dialog :is(input:not([type=checkbox]),select,textarea) { border-color:var(--color-border-control); border-radius:var(--radius-control); font-size:14px; background:var(--color-surface); }
+.academic-items .academic-dialog .field-help { color:var(--color-text-secondary); font-size:12px; }
+.academic-items .academic-optional { border-color:var(--color-border); border-radius:var(--radius-control); background:var(--color-surface-subtle); }
+.academic-items .academic-optional summary { color:var(--color-text); font-size:13px; font-weight:500; }
+.academic-items .academic-optional[open] summary { border-bottom-color:var(--color-border); }
+.academic-items .academic-dialog-footer { padding:16px 24px; background:var(--color-surface-subtle); border-top-color:var(--color-border); border-radius:0 0 var(--radius-card) var(--radius-card); }
+.academic-items .academic-dialog-footer button { font-size:14px; font-weight:500; }
+.academic-items .academic-dialog-error { color:var(--color-error); border-color:var(--color-rose); background:var(--color-error-surface); }
+.academic-items .academic-dialog [aria-invalid=true] { border-color:var(--color-error); }
+.academic-items .academic-checkbox input { accent-color:var(--color-brand); }
+.academic-items .academic-destructive { background:var(--color-brand); border-color:var(--color-brand); }
+.academic-items .academic-destructive:hover { background:var(--color-brand-hover); }
+.academic-items .item-reminders { margin-top:20px; padding-top:18px; border-top:1px solid var(--color-border); }
+.academic-items .reminder-choices { border-color:var(--color-border); }
+.academic-items .reminder-choices legend { font-size:12px; color:var(--color-text-secondary); }
+
+@media(max-width:700px) {
+ .academic-items .academic-intro { flex-direction:row; align-items:center; gap:16px; padding:26px 0 22px; }
+ .academic-items .academic-intro h1 { font-size:27px; }
+ .academic-items .academic-filters { padding:16px; gap:14px; }
+ .academic-items .academic-status-filter { width:100%; }
+ .academic-items .academic-row { grid-template-columns:36px minmax(0,1fr) 36px; padding:12px 8px; gap:4px 8px; }
+ .academic-items .academic-completion { width:36px; }
+ .academic-items .academic-actions-trigger { width:36px; }
+ .academic-items .academic-deadline { font-size:12px; }
+ .academic-items .academic-row h3 { font-size:14px; }
+ .academic-items .academic-row-meta { font-size:11px; }
+}
+@media(max-width:640px) {
+ .academic-items .calendar-month td { height:54px; padding:0; }
+ .academic-items .calendar-month th { padding:11px 0; font-size:10px; }
+ .academic-items .calendar-day { border-radius:0; min-height:54px; font-size:13px; }
+ .academic-items .calendar-day-count { background:var(--color-brand); color:white; font-size:9px; }
+ .academic-items .calendar-day[aria-current=date] { box-shadow:inset 0 0 0 1px var(--color-brand); }
+ .academic-items .calendar-event { padding:12px; font-size:14px; }
+ .academic-items .calendar-event-meta,.academic-items .calendar-event-time,.academic-items .calendar-event-status { font-size:12px; }
+ .academic-items .academic-dialog-header { padding:20px; }
+ .academic-items .academic-dialog-body { padding:12px 20px 20px; }
+ .academic-items .academic-dialog-footer { padding:14px 20px; }
+}
+@media(max-width:480px) {
+ .academic-items .academic-intro { align-items:flex-start; flex-direction:column; gap:16px; }
+ .academic-items .academic-intro > button { width:100%; }
+ .academic-items .academic-filters > label { flex-basis:120px; }
+ .academic-items .calendar-toolbar h2 { font-size:20px; }
+ .academic-items .calendar-navigation button { padding:8px 10px; min-width:38px; }
+}
+
+/* Illustrated stationery surfaces echo the study-groups landing page. */
+.academic-items { position:relative; isolation:isolate; }
+.academic-items::before { content:''; position:absolute; z-index:-1; pointer-events:none; inset:270px -24px 0; border-radius:32px; background:radial-gradient(ellipse at 0 15%,#E4EDE055,transparent 45%),radial-gradient(ellipse at 100% 65%,#EAE3F355,transparent 45%); }
+.academic-items .academic-intro { position:relative; isolation:isolate; overflow:hidden; display:flex; flex-direction:column; justify-content:center; align-items:flex-start; gap:18px; min-height:260px; margin:28px 0 26px; padding:32px; border-radius:18px; background:#E8EDE1; }
+.academic-intro .planner-stationery-art { position:absolute; z-index:0; top:0; right:0; width:46%; height:100%; pointer-events:none; }
+.academic-items .planner-hero-copy { position:relative; z-index:1; max-width:57%; }
+.academic-items .academic-intro .eyebrow { color:#60734E; font-size:11px; margin-bottom:14px; letter-spacing:.07em; }
+.academic-items .academic-intro h1 { font-size:clamp(27px,3vw,34px); letter-spacing:-.7px; }
+.academic-items .academic-intro .muted { margin-top:12px; color:#59644F; font-size:15px; line-height:1.65; max-width:48ch; }
+.academic-items .academic-intro > button { position:relative; z-index:1; }
+.academic-items .academic-filters { background:#FFFDF8; border-color:#E5DCCB; box-shadow:0 3px 12px #77684A06; }
+.academic-items .academic-section { --planner-frame:#EAE3F3; --planner-frame-ink:#78618F; position:relative; isolation:isolate; padding:18px; border:1px solid var(--color-border); border-radius:18px; background:linear-gradient(120deg,var(--planner-frame),var(--color-surface-subtle)); }
+.academic-items .academic-overdue { --planner-frame:#F3E1E5; --planner-frame-ink:#A56E7E; }
+.academic-items .academic-today { --planner-frame:#E4EBD9; --planner-frame-ink:#8C9D77; }
+.academic-items .academic-completed { --planner-frame:#E3EBF5; --planner-frame-ink:#8DA6C0; }
+.academic-items .academic-group-heading { position:relative; overflow:hidden; min-height:30px; margin-bottom:12px; padding:0 4px; }
+.academic-items .academic-group-heading::after { content:''; position:absolute; right:-8px; top:-42px; width:210px; height:100px; pointer-events:none; border:1px solid #FFFFFFCC; border-radius:50%; transform:rotate(-12deg); box-shadow:0 10px 0 -9px #FFFFFFCC,0 28px 0 -2px #FFFFFF44; }
+.academic-items .academic-group-heading::before { content:''; position:absolute; right:36px; top:-22px; width:100px; height:72px; pointer-events:none; background:var(--planner-frame-ink); opacity:.1; border-radius:50%; }
+.academic-items .academic-group-count { background:#FFFFFFB8; color:var(--color-text-secondary); }
+.academic-items .academic-list { border-color:#FFFFFFB8; box-shadow:0 2px 6px #40312B04; }
+.academic-items .academic-calendar { padding:22px; border:1px solid #D8D3E2; border-radius:18px; background:linear-gradient(140deg,#EEE9F3,#F5F0F3 50%,#F7F4ED); }
+.academic-items .calendar-toolbar { padding:2px 0 4px; }
+.academic-items .calendar-toolbar .eyebrow { color:#78618F; }
+.academic-items .calendar-month { box-shadow:0 3px 10px #78618F09; }
+.academic-items .calendar-day-detail { background:#FFFDFA; }
+.academic-items .academic-dialog-header { background:linear-gradient(110deg,#E8EDE1,#F4F2E9); }
+.academic-items .academic-confirmation .academic-dialog-header { background:linear-gradient(110deg,#F3E1E5,#F9F0EA); }
+@media(max-width:700px) {
+ .academic-items::before { inset-inline:-12px; }
+ .academic-items .academic-intro { min-height:250px; margin:22px 0; padding:26px; gap:16px; }
+ .academic-items .planner-hero-copy { max-width:61%; }
+ .academic-intro .planner-stationery-art { width:45%; }
+ .academic-items .academic-section { padding:14px; }
+ .academic-items .academic-calendar { padding:16px; }
+}
+@media(max-width:480px) {
+ .academic-items::before { inset-inline:0; }
+ .academic-items .academic-intro { min-height:365px; justify-content:flex-start; padding:24px; gap:16px; }
+ .academic-items .planner-hero-copy { max-width:100%; }
+ .academic-items .academic-intro h1 { font-size:27px; }
+ .academic-items .academic-intro .muted { font-size:14px; max-width:31ch; }
+ .academic-items .academic-intro .eyebrow { font-size:10px; margin-bottom:10px; }
+ .academic-items .academic-intro > button { width:auto; }
+ .academic-intro .planner-stationery-art { top:auto; bottom:-8px; right:-8px; width:63%; height:160px; opacity:.9; }
+ .academic-items .academic-section { padding:12px; border-radius:14px; }
+ .academic-items .academic-calendar { padding:12px; }
+ .academic-items .calendar-toolbar { gap:12px; }
+}

@@ -9,6 +9,9 @@ import AcademicDeleteDialog from './AcademicDeleteDialog'
 import AcademicCalendar from './AcademicCalendar'
 import { useAcademicReminders } from './reminderContext'
 import { campusDate, readableTime, readableDay } from './academicCalendarDates'
+import DashboardIcon from './DashboardIcon'
+import PlannerArtwork from './PlannerArtwork'
+import './AcademicPlanner.css'
 
 function empty(course: string): AcademicInput {
   return { user_course_id: course, title: '', type: 'assignment', due_date: '', due_time: null, notes: null, location: null, completed_at: null }
@@ -117,7 +120,7 @@ export default function AcademicPlanner({ api, courses, onAddCourses, active = t
     if (success && mounted.current) { focusRequest.current = { nextId: next, completionTrigger: trigger }; setFocusAttempt(value => value + 1) }
   }
   return <section ref={section} className="academic-items" aria-labelledby="academic-heading">
-    <>{targetError&&<p role="alert">{targetError}<button onClick={()=>setTargetRetry(n=>n+1)}>Retry item</button></p>}</><div className="academic-intro"><div><p className="eyebrow">YOUR COURSEWORK, IN ONE PLACE</p><h1 id="academic-heading" tabIndex={-1} ref={heading}>Assignments &amp; Exams</h1><p className="muted">A little clarity for what’s coming up.</p></div>
+    <>{targetError&&<p role="alert">{targetError}<button onClick={()=>setTargetRetry(n=>n+1)}>Retry item</button></p>}</><div className="academic-intro"><PlannerArtwork/><div className="planner-hero-copy"><p className="eyebrow">A LITTLE PLAN, A CLEARER MIND</p><h1 id="academic-heading" tabIndex={-1} ref={heading}>Assignments &amp; Exams</h1><p className="muted">Make room for what matters. Keep your coursework, deadlines, and reminders together.</p></div>
       {!!courses.length && <button ref={addButton} className="primary" disabled={state.busy || state.status !== 'success' || !verifiedCourses.length} onClick={() => openEdit()}><span aria-hidden="true">+ </span>Add item</button>}
     </div>
     {!!courses.length && !verifiedCourses.length && <p className="field-help">Verify a saved course before adding assignments, exams, or reminders.</p>}
@@ -127,7 +130,7 @@ export default function AcademicPlanner({ api, courses, onAddCourses, active = t
       event.preventDefault(); changeView(next ? 'calendar' : 'agenda')
       const buttons = event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
       buttons?.[next].focus()
-    }}>{tab === 'agenda' ? 'Agenda' : 'Calendar'}</button>)}</div>
+    }}>{tab === 'agenda' ? <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><path d="M9 6h12M9 12h12M9 18h12M3 6h1M3 12h1M3 18h1"/></svg> : <DashboardIcon kind="calendar" />}{tab === 'agenda' ? 'Agenda' : 'Calendar'}</button>)}</div>
     {!courses.length ? <div className="panel empty-state"><p>Add a saved course before planning academic items.</p><button onClick={onAddCourses}>Add courses</button></div> : <div className="academic-filters">
       <label>Course<select aria-label="Filter by course" value={courseFilter} onChange={event => setCourse(event.target.value)}><option value="">All courses</option>{verifiedCourses.map(saved => <option key={saved.databaseId} value={saved.databaseId}>{saved.code}</option>)}</select></label>
       <label>Type<select aria-label="Filter by type" value={type} onChange={event => setType(event.target.value)}><option value="">All types</option>{itemTypes.map(itemType => <option key={itemType} value={itemType}>{itemType[0].toUpperCase() + itemType.slice(1)}</option>)}</select></label>
