@@ -11,7 +11,7 @@ const academics: Destination[] = [{ view: 'academic', label: 'Assignments & Exam
 const explore: Destination[] = [{ view: 'explorer', label: 'Campus Explorer' }, { view: 'spaces', label: 'Study Spaces' }]
 
 export function NavigationHeader({ children }: { children?: ReactNode }) {
-  return <header className="site-header"><div className="header-inner"><a href="#main" className="brand"><span className="brand-mark" aria-hidden="true">W</span><span>Wolfie <strong>Companion</strong></span></a>{children}</div></header>
+  return <header className="site-header"><div className="header-inner"><a href="#main" className="brand"><span>Wolfie <strong>Companion</strong></span></a>{children}</div></header>
 }
 
 function Dropdown({ name, label, open, active = false, onToggle, onOpen, children, icon = false }: {
