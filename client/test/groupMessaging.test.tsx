@@ -54,13 +54,13 @@ test('combined unread isolates identical direct/group IDs and routes read acknow
 test('picker requires two students, preserves search selections, and Cancel never writes',async()=>{
  const f=fixture(),close=vi.fn();render(<GroupPicker api={f.groups} onClose={close} onDone={vi.fn()}/> )
  const create=screen.getByRole('button',{name:'Create group'});expect(create).toBeDisabled();fireEvent.click(await screen.findByRole('checkbox',{name:/Ada/}));expect(create).toBeDisabled()
- fireEvent.change(screen.getByRole('textbox',{name:'Search students'}),{target:{value:'Grace'}});fireEvent.click(await screen.findByRole('checkbox',{name:/Grace/}));expect(create).toBeEnabled();expect(screen.getByText(/2 selected/)).toBeInTheDocument()
+ fireEvent.change(screen.getByRole('searchbox',{name:'Search students'}),{target:{value:'Grace'}});await waitFor(()=>expect(screen.getByRole('checkbox',{name:/Grace/})).toBeEnabled());fireEvent.click(screen.getByRole('checkbox',{name:/Grace/}));expect(create).toBeEnabled();expect(screen.getByText(/2 selected/)).toBeInTheDocument()
  fireEvent.click(screen.getByRole('button',{name:'Cancel'}));expect(close).toHaveBeenCalledOnce();expect(f.groups.create).not.toHaveBeenCalled()
 })
 test('unavailable students are disabled and a failed student page retry preserves selected people',async()=>{
  const f=fixture();vi.mocked(f.groups.candidates).mockResolvedValueOnce([{student_id:a,name:'Ada',major:null,can_add:true,reason:null},{student_id:b,name:'Grace',major:null,can_add:false,reason:'closed'}]).mockRejectedValueOnce(new Error('Offline'))
  render(<GroupPicker api={f.groups} onClose={vi.fn()} onDone={vi.fn()}/>);fireEvent.click(await screen.findByRole('checkbox',{name:/Ada/}));expect(screen.getByRole('checkbox',{name:/Grace/})).toBeDisabled()
- fireEvent.change(screen.getByRole('textbox',{name:'Search students'}),{target:{value:'Grace'}});await screen.findByText('Offline');expect(screen.getByText(/1 selected/)).toBeInTheDocument();fireEvent.click(screen.getByText('Retry students'));await screen.findByRole('checkbox',{name:/Grace/});expect(screen.getByText(/1 selected/)).toBeInTheDocument()
+ fireEvent.change(screen.getByRole('searchbox',{name:'Search students'}),{target:{value:'Grace'}});await screen.findByText('Offline');expect(screen.getByText(/1 selected/)).toBeInTheDocument();fireEvent.click(screen.getByText('Retry students'));await screen.findByRole('checkbox',{name:/Grace/});expect(screen.getByText(/1 selected/)).toBeInTheDocument()
 })
 test('committed creation with a lost response retries exactly and opens the group after modal cleanup',async()=>{
  const f=fixture();f.lose();render(<Messages api={f.api} userId={self} initialTarget={null}/>);fireEvent.click(screen.getByText('New group'))
@@ -170,8 +170,8 @@ test('non-creator member list has no removal controls and inbox drops a removed 
 
 test('creation defaults to All Members and freezes Creator Only across a lost-response retry',async()=>{
  const f=fixture();f.lose();render(<GroupPicker api={f.groups} onClose={vi.fn()} onDone={vi.fn()}/> )
- const selector=screen.getByRole('combobox',{name:'Who can add members'});expect(selector).toHaveValue('all_members')
- fireEvent.change(selector,{target:{value:'creator_only'}})
+ const selector=screen.getByRole('combobox',{name:'Who can add members'});expect(selector).toHaveTextContent('All Members')
+ fireEvent.click(selector);fireEvent.click(screen.getByRole('option',{name:/Creator Only/}))
  fireEvent.click(await screen.findByRole('checkbox',{name:/Ada/}));fireEvent.click(screen.getByRole('checkbox',{name:/Grace/}));fireEvent.click(screen.getByText('Create group'))
  await screen.findByText('Retry creation');expect(selector).toBeDisabled();fireEvent.click(screen.getByText('Retry creation'))
  await waitFor(()=>expect(f.groups.create).toHaveBeenCalledTimes(2));expect(vi.mocked(f.groups.create).mock.calls[0]).toEqual(vi.mocked(f.groups.create).mock.calls[1]);expect(vi.mocked(f.groups.create).mock.calls[0][3]).toBe('creator_only')
@@ -217,4 +217,15 @@ test('group settings disclose authorized controls, preserve drafts when closed a
  expect(toggle).toHaveFocus();expect(toggle).toHaveAttribute('aria-expanded','false');expect(panel).not.toBeVisible()
  fireEvent.click(toggle);expect(permission).toHaveValue('creator_only');expect(f.groups.setPermission).not.toHaveBeenCalled()
  expect(f.groups.detail).toHaveBeenCalledTimes(detailCalls);expect(f.groups.history).toHaveBeenCalledTimes(historyCalls)
+})
+
+test('picker debounces rapid search, rejects stale responses, and keeps empty feedback stable',async()=>{
+ vi.useFakeTimers()
+ try {
+  const f=fixture(),reads:ReturnType<typeof deferred<GroupCandidate[]>>[]=[];vi.mocked(f.groups.candidates).mockImplementation(()=>{const read=deferred<GroupCandidate[]>();reads.push(read);return read.promise})
+  render(<GroupPicker api={f.groups} onClose={vi.fn()} onDone={vi.fn()}/>);await act(async()=>reads[0].resolve([{student_id:a,name:'Ada',major:'Math',can_add:true,reason:null},{student_id:b,name:'Grace',major:'Math',can_add:true,reason:null}]))
+  const search=screen.getByRole('searchbox',{name:'Search students'});fireEvent.change(search,{target:{value:'Ad'}});act(()=>vi.advanceTimersByTime(299));expect(reads).toHaveLength(1);expect(screen.queryByText('Loading students...')).toBeNull();act(()=>vi.advanceTimersByTime(1));expect(reads).toHaveLength(2)
+  fireEvent.change(search,{target:{value:'Grace'}});act(()=>vi.advanceTimersByTime(300));await act(async()=>reads[1].resolve([{student_id:a,name:'Late Ada',major:null,can_add:true,reason:null}]));expect(screen.queryByText('Late Ada')).toBeNull();await act(async()=>reads[2].resolve([{student_id:b,name:'Grace',major:'Math',can_add:false,reason:'closed'}]));expect(screen.getByRole('checkbox',{name:/Grace/})).toBeDisabled()
+  fireEvent.change(search,{target:{value:'Nobody'}});act(()=>vi.advanceTimersByTime(300));await act(async()=>reads[3].resolve([]));expect(screen.getByText('No students match your search.')).toBeInTheDocument();fireEvent.change(search,{target:{value:'Nobody else'}});expect(screen.getByText('No students match your search.')).toBeInTheDocument();expect(screen.queryByText('Loading students...')).toBeNull()
+ }finally{vi.useRealTimers()}
 })

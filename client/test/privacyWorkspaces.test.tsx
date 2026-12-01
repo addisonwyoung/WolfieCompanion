@@ -70,7 +70,7 @@ test.each(['friend','classmate'] as const)('authorized %s profile uses the share
     const controller=useStudentPrivacy(privacy,actor)
     return kind==='friend'?<FriendProfileDialog api={friend} student={peer} onClose={closed} privacy={controller}/>:<PeerProfileDialog api={classmate} course="CSE 416" section="01" professorFirstName="Ada" professorLastName="Lovelace" student={peer} onClose={closed} privacy={controller}/>
   }
-  render(<Workspace/>);fireEvent.click(await screen.findByRole('button',{name:'Block Authorized student'}))
+  render(<Workspace/>);fireEvent.click(await screen.findByRole('button',{name:'Profile actions for Authorized student'}));fireEvent.click(screen.getByRole('menuitem',{name:'Block Authorized student'}))
   fireEvent.click(screen.getByRole('button',{name:'Confirm block'}))
   await waitFor(()=>expect(privacy.block).toHaveBeenCalledWith(peer,actor,expect.any(AbortSignal)))
   await waitFor(()=>expect(closed).toHaveBeenCalled())

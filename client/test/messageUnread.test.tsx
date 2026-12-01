@@ -7,6 +7,29 @@ import Messages from '../src/Messages'
 import type { MessagingApi } from '../src/messaging'
 const thread='20000000-0000-0000-0000-000000000001'
 function Read(){const {markRead}=useMessageNotifications();return <button onClick={()=>markRead(thread,1)}>Read</button>}
+
+test('the icon dot combines direct and group counts without a visible number and opening navigation does not read',async()=>{
+ const group='group:20000000-0000-0000-0000-000000000002';let counts:Record<string,number>={[thread]:2,[group]:1}
+ const api={load:vi.fn(async()=>({...counts})),read:vi.fn(async(id:string)=>{delete counts[id]})}
+ function Reads(){const {markRead}=useMessageNotifications();return <><button onClick={()=>markRead(thread,1)}>Read direct</button><button onClick={()=>markRead(group,1)}>Read group</button></>}
+ const {container,rerender}=render(<MessagingNotifications userId="self" api={api}><MessagesNavigation active={false} onClick={vi.fn()}/><Reads/></MessagingNotifications>)
+ await screen.findByLabelText('3 unread messages');expect(container.querySelector('.nav-unread-dot')).not.toBeNull();expect(container.querySelector('.dm-unread-badge')).toBeNull()
+ rerender(<MessagingNotifications userId="self" api={api}><MessagesNavigation active onClick={vi.fn()}/><Reads/></MessagingNotifications>);expect(api.read).not.toHaveBeenCalled()
+ fireEvent.click(screen.getByText('Read direct'));await screen.findByLabelText('1 unread messages');expect(container.querySelector('.nav-unread-dot')).not.toBeNull()
+ fireEvent.click(screen.getByText('Read group'));await waitFor(()=>expect(container.querySelector('.nav-unread-dot')).toBeNull());expect(api.read).toHaveBeenCalledTimes(2)
+ counts={[group]:1};act(()=>window.dispatchEvent(new Event('focus')));await screen.findByLabelText('1 unread messages')
+})
+
+test('unkeyed account and API changes clear the dot and late read acknowledgements cannot affect the new owner',async()=>{
+ let finish!:()=>void;const api={load:vi.fn(async()=>({[thread]:2})),read:vi.fn(()=>new Promise<void>(resolve=>{finish=resolve}))}
+ const next={load:vi.fn(()=>new Promise<Record<string,number>>(()=>{})),read:vi.fn()}
+ const {rerender,container}=render(<MessagingNotifications userId="a" api={api}><MessagesNavigation active={false} onClick={vi.fn()}/><Read/></MessagingNotifications>)
+ await screen.findByLabelText('2 unread messages');fireEvent.click(screen.getByText('Read'))
+ rerender(<MessagingNotifications userId="b" api={next}><MessagesNavigation active={false} onClick={vi.fn()}/></MessagingNotifications>);expect(container.querySelector('.nav-unread-dot')).toBeNull()
+ await act(async()=>finish());expect(container.querySelector('.nav-unread-dot')).toBeNull()
+ rerender(<MessagingNotifications userId="b" api={api}><MessagesNavigation active={false} onClick={vi.fn()}/></MessagingNotifications>);await screen.findByLabelText('2 unread messages')
+ rerender(<MessagingNotifications userId="b" api={next}><MessagesNavigation active={false} onClick={vi.fn()}/></MessagingNotifications>);expect(container.querySelector('.nav-unread-dot')).toBeNull()
+})
 test('navigation highlights incoming counts outside chat, clears confirmed reads, and isolates account teardown',async()=>{
  let count=2
  const api={load:vi.fn(async()=>count?{[thread]:count}:{}),read:vi.fn(async()=>{count=0})}

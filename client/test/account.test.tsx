@@ -73,9 +73,9 @@ test('restores empty account, manual classes call persistence, signout clears st
  Object.assign(f.client,{from:vi.fn(()=>catalogQuery)})
  vi.mocked(mock.api.saveClasses).mockResolvedValueOnce({courses:[{id:'cse-310-section-01-prof-ada-lovelace',databaseId:'enrollment',code:'CSE 310',section:'01',sections:['01'],professorFirstName:'Ada',professorLastName:'Lovelace',verificationStatus:'verified'}],plannerCourses:[]})
  render(<App client={f.client}/>);await screen.findByText('Student a');expect(screen.getByText(/No saved classes yet/)).toBeInTheDocument();expect(screen.queryByText('Alex Morgan')).not.toBeInTheDocument()
- fireEvent.click(screen.getByRole('button',{name:'Enter classes manually'}));fireEvent.change(screen.getByLabelText('Course code'),{target:{value:'cse310'}});fireEvent.change(screen.getByLabelText('Section'),{target:{value:'01'}})
+ fireEvent.click(screen.getByRole('button',{name:/Add course/}));fireEvent.change(screen.getByLabelText('Course code'),{target:{value:'cse310'}});fireEvent.change(screen.getByLabelText('Section'),{target:{value:'01'}})
  const professor=await screen.findByRole('combobox',{name:'Professor'});await waitFor(()=>expect(professor).toBeEnabled());fireEvent.change(professor,{target:{value:'Ada'}});fireEvent.click(screen.getByRole('button',{name:'Ada Lovelace'}))
- fireEvent.click(screen.getByRole('button',{name:/^Save classes$/}));expect(await screen.findByRole('heading',{name:/Classmates in CSE 310 · Section 01 · Ada Lovelace/})).toBeInTheDocument();expect(mock.api.saveClasses).toHaveBeenCalledWith([{code:'cse310',section:'01',professor_first_name:'Ada',professor_last_name:'Lovelace'}])
+ fireEvent.click(screen.getByRole('button',{name:/^Save classes$/}));expect(await screen.findByRole('heading',{name:/Classmates in CSE 310/})).toBeInTheDocument();expect(mock.api.saveClasses).toHaveBeenCalledWith([{code:'cse310',section:'01',professor_first_name:'Ada',professor_last_name:'Lovelace'}])
  navigateHeader('Sign out');await screen.findByRole('button',{name:'Continue with Google'});expect(screen.queryByText('Student a')).not.toBeInTheDocument()
 })
 test('ineligible signs out, failed load retries',async()=>{
@@ -96,9 +96,9 @@ test('dashboard edit refreshes the selected course and removal clears its course
  vi.mocked(mock.api.editCourse).mockResolvedValue({course:corrected,plannerCourses:[]})
  vi.mocked(mock.api.removeCourse).mockResolvedValue({courses:[],plannerCourses:[]})
  render(<App client={fake(session('a')).client}/>);await screen.findByText('CSE 310')
- fireEvent.click(screen.getByRole('button',{name:'Edit CSE 310'}));fireEvent.change(screen.getByLabelText('Course Code'),{target:{value:'CSE 316'}});fireEvent.change(screen.getByLabelText('Section'),{target:{value:'02'}});fireEvent.change(screen.getByLabelText('Professor First Name'),{target:{value:'Grace'}});fireEvent.change(screen.getByLabelText('Professor Last Name'),{target:{value:'Hopper'}})
- fireEvent.click(screen.getByRole('button',{name:'Save changes'}));expect(await screen.findByRole('heading',{name:/Classmates in CSE 316 · Section 02/})).toBeInTheDocument();expect(mock.api.editCourse).toHaveBeenCalledWith('enrollment-old',{code:'CSE 316',section:'02',professor_first_name:'Grace',professor_last_name:'Hopper'})
- fireEvent.click(screen.getByRole('button',{name:'Delete CSE 316'}));fireEvent.click(screen.getByRole('button',{name:'Remove course'}));await screen.findByText(/No saved classes yet/);expect(mock.api.removeCourse).toHaveBeenCalledWith('enrollment-new');expect(screen.queryByText(/Classmates in CSE 316/)).not.toBeInTheDocument()
+ fireEvent.click(screen.getByRole('button',{name:'Actions for CSE 310'}));fireEvent.click(screen.getByRole('menuitem',{name:'Edit course'}));fireEvent.change(screen.getByLabelText('Course Code'),{target:{value:'CSE 316'}});fireEvent.change(screen.getByLabelText('Section'),{target:{value:'02'}});fireEvent.change(screen.getByLabelText('Professor First Name'),{target:{value:'Grace'}});fireEvent.change(screen.getByLabelText('Professor Last Name'),{target:{value:'Hopper'}})
+ fireEvent.click(screen.getByRole('button',{name:'Save changes'}));expect(await screen.findByRole('heading',{name:/Classmates in CSE 316/})).toBeInTheDocument();expect(mock.api.editCourse).toHaveBeenCalledWith('enrollment-old',{code:'CSE 316',section:'02',professor_first_name:'Grace',professor_last_name:'Hopper'})
+ fireEvent.click(screen.getByRole('button',{name:'Actions for CSE 316'}));fireEvent.click(screen.getByRole('menuitem',{name:'Delete course'}));fireEvent.click(screen.getByRole('button',{name:'Remove course'}));await screen.findByText(/No saved classes yet/);expect(mock.api.removeCourse).toHaveBeenCalledWith('enrollment-new');expect(screen.queryByText(/Classmates in CSE 316/)).not.toBeInTheDocument()
 })
 
 test('header menus preserve dashboard draft state and account menu signs out through existing Auth',async()=>{

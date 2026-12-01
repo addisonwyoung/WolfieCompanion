@@ -12,7 +12,7 @@ export default function ManualClasses({ onSave, catalog }: { onSave: (rows: Clas
   const [message, setMessage] = useState('')
   const saving = useRef(false)
   return <div className="manual-classes">
-    <button aria-expanded={open} aria-controls="manual-classes" onClick={() => setOpen(!open)} disabled={busy}>Enter classes manually</button>
+    <button className="primary" aria-expanded={open} aria-controls="manual-classes" onClick={() => setOpen(!open)} disabled={busy}><span aria-hidden="true">+ </span>Add course</button>
     {open && <form ref={expandedPanel} id="manual-classes" onSubmit={async e => {
       e.preventDefault(); if (saving.current) return
       if (!validateRows(rows)) { setMessage('Enter a valid course code, section, professor first name, and professor last name for every class. Save 1 to 100 rows.'); return }

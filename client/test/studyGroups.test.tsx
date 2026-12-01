@@ -19,11 +19,25 @@ function fixture() {
   }))
   const api: StudyGroupApi = { list: vi.fn(async () => structuredClone(groups)), create: vi.fn(), candidates:vi.fn(async()=>[]),invite:vi.fn(),respond: vi.fn(), saveAvailability: vi.fn(), setMemberRole: vi.fn(), addTask: vi.fn(), setTaskComplete: vi.fn(), deleteTask: vi.fn(), leave: vi.fn() }
   const classmatesApi: ClassmateApi = vi.fn(async () => [])
-  return { api, classmatesApi }
+  return { api, classmatesApi, groups }
 }
 function ownAvailability() {
   return within(screen.getByRole('heading', { name: 'Your availability' }).closest('section')!)
 }
+
+test('creation modal keeps the seven-invite limit and failures retain the exact original draft and nonce',async()=>{
+ const {api,classmatesApi}=fixture();vi.mocked(api.candidates).mockResolvedValue(Array.from({length:9},(_,i)=>({student_id:`peer-${i}`,name:`Classmate ${i}`,major:'Computer Science'})));vi.mocked(api.create).mockRejectedValueOnce(Error('Response lost')).mockResolvedValue('Alpha')
+ const courses=[{id:'course',databaseId:'db',code:'CSE 416',section:'01',professorFirstName:'Shuai',professorLastName:'Mu',verificationStatus:'verified'}]
+ render(<StudyGroups userId="self" courses={courses} api={api} classmatesApi={classmatesApi} onGoToCourses={vi.fn()}/>);fireEvent.click(screen.getAllByRole('button',{name:/Create group$/})[0]);const modal=screen.getByRole('dialog',{name:'Create a group'})
+ expect(within(modal).getByRole('button',{name:'Create group and invite'})).toBeDisabled();const choices=await within(modal).findAllByRole('checkbox');choices.slice(0,7).forEach(choice=>fireEvent.click(choice));expect(within(modal).getByText('7/7 selected')).toBeInTheDocument();expect(choices[7]).toBeDisabled()
+ fireEvent.change(within(modal).getByPlaceholderText('Search classmates by name'),{target:{value:'Classmate 0'}});await waitFor(()=>expect(within(modal).getAllByRole('checkbox')).toHaveLength(1));expect(within(modal).getByRole('checkbox')).toBeChecked();expect(within(modal).getByText('7/7 selected')).toBeInTheDocument();fireEvent.change(within(modal).getByPlaceholderText('Search classmates by name'),{target:{value:''}});await waitFor(()=>expect(within(modal).getAllByRole('checkbox')).toHaveLength(9));
+ fireEvent.click(within(modal).getAllByRole('checkbox')[0]);expect(within(modal).getAllByRole('checkbox')[7]).toBeEnabled();fireEvent.click(within(modal).getAllByRole('checkbox')[7]);fireEvent.change(within(modal).getByLabelText('Group name'),{target:{value:'Our study team'}});fireEvent.click(within(modal).getByRole('button',{name:'Create group and invite'}));await within(modal).findByText('Response lost');expect(within(modal).getByLabelText('Group name')).toHaveValue('Our study team')
+ fireEvent.click(within(modal).getByRole('button',{name:'Retry Study change'}));await waitFor(()=>expect(api.create).toHaveBeenCalledTimes(2));expect(vi.mocked(api.create).mock.calls[0]).toEqual(vi.mocked(api.create).mock.calls[1]);await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+})
+
+test('creation Escape closes the modal, preserves its draft for reopening, and restores the trigger',async()=>{
+ const {api,classmatesApi}=fixture();render(<StudyGroups userId="self" courses={[]} api={api} classmatesApi={classmatesApi} onGoToCourses={vi.fn()}/>);const trigger=screen.getAllByRole('button',{name:/Create group$/})[0];fireEvent.click(trigger);expect(screen.getByRole('dialog')).toHaveTextContent('Add a course first');fireEvent.keyDown(screen.getByRole('dialog'),{key:'Escape'});expect(screen.queryByRole('dialog')).not.toBeInTheDocument();expect(trigger).toHaveFocus();expect(api.create).not.toHaveBeenCalled()
+})
 
 test('background group refresh retains unsaved availability; group/account changes load their own windows', async () => {
   const { api, classmatesApi } = fixture()
@@ -177,13 +191,12 @@ test.each([1,2])('valid meeting matches have a dedicated success presentation (%
  expect(screen.getByRole('heading',{name:"It's a match!"})).toBeVisible()
  expect(screen.queryByText(/Everyone is available during/)).toBeNull()
  expect(screen.queryByText('Find shared weekly windows for your next study session.')).toBeNull()
- const duration=screen.getByRole('textbox',{name:'Meeting length'})
- expect(duration.parentElement?.querySelector('#meeting-length-help')).toHaveTextContent('e.g., 45 min or 1 hr 30 min.')
+ expect(screen.getByLabelText('Meeting hours')).toHaveValue('1')
  expect(document.querySelectorAll('.study-match-results li')).toHaveLength(count)
  expect(screen.getByText('2 of 2 members have shared availability.')).toBeVisible()
- fireEvent.change(screen.getByLabelText('Meeting length'),{target:{value:'200'}})
+ fireEvent.change(screen.getByLabelText('Meeting hours'),{target:{value:'3'}})
  expect(screen.queryByText("It's a match!")).toBeNull();expect(screen.getByRole('heading',{name:'No matching times yet'})).toBeVisible();expect(screen.getByText(/shorter than your requested meeting/)).toBeVisible()
- fireEvent.change(screen.getByLabelText('Meeting length'),{target:{value:'0'}})
+ fireEvent.change(screen.getByLabelText('Meeting hours'),{target:{value:'0'}})
  expect(screen.getByRole('alert')).toHaveTextContent('1 minute to 24 hours');expect(document.querySelector('.study-match-results')).toBeNull()
 })
 
@@ -195,7 +208,7 @@ test('missing availability remains distinct from fully shared non-overlapping ti
  expect(document.querySelector('.study-match-results')).toBeNull();expect(screen.queryByText('No matching times yet')).toBeNull()
 })
 
-test('flexible durations normalize on blur and filter matches without changing scheduling',async()=>{
+test('hours and minutes validate and filter matches without changing scheduling',async()=>{
  const {api,classmatesApi}=fixture();const rows=await api.list()
  rows[0].professor_first_name='shuai';rows[0].professor_last_name='mu'
  rows[0].availability=['self','peer'].map(user_id=>({user_id,day:'Monday' as const,start_minute:600,end_minute:720}))
@@ -203,15 +216,10 @@ test('flexible durations normalize on blur and filter matches without changing s
  render(<StudyGroups userId="self" courses={[]} api={api} classmatesApi={classmatesApi} onGoToCourses={vi.fn()}/> )
  fireEvent.click(await screen.findByRole('button',{name:/Alpha/}))
  expect(screen.getByText(/Shuai Mu/)).toBeVisible();expect(rows[0].professor_first_name).toBe('shuai')
- const input=screen.getByRole('textbox',{name:'Meeting length'})
- expect(screen.getByText('e.g., 45 min or 1 hr 30 min.')).toBeVisible()
- for(const [value,normalized] of [['45','45 min'],['90','1 hr 30 min'],['2 hrs','2 hrs']]){
-  fireEvent.change(input,{target:{value}});expect(screen.getByText("It's a match!")).toBeVisible();fireEvent.blur(input);expect(input).toHaveValue(normalized)
+ const hours=screen.getByLabelText('Meeting hours'),minutes=screen.getByLabelText('Meeting minutes')
+ for(const [h,m,valid,match] of [['0','45',true,true],['1','30',true,true],['2','15',true,false],['24','0',true,false],['24','1',false,false],['','',false,false],['0','0',false,false],['-1','0',false,false],['1.5','0',false,false],['1','60',false,false],['','45',true,true],['1','',true,true]]){
+  fireEvent.change(hours,{target:{value:h}});fireEvent.change(minutes,{target:{value:m}});expect(hours).toHaveAttribute('aria-invalid',String(!valid));expect(Boolean(document.querySelector('.study-match-results'))).toBe(match)
  }
- fireEvent.change(input,{target:{value:'2h 15m'}});expect(screen.queryByText("It's a match!")).toBeNull();expect(screen.getByText('No matching times yet')).toBeVisible()
- fireEvent.blur(input);expect(input).toHaveValue('2 hrs 15 min')
- for(const value of ['','1 hr 30','25h','0']){fireEvent.change(input,{target:{value}});expect(input).toHaveAttribute('aria-invalid','true');expect(screen.queryByText("It's a match!")).toBeNull();expect(screen.getByRole('alert')).toHaveTextContent('1 minute to 24 hours');fireEvent.blur(input);expect(input).toHaveValue(value)}
- fireEvent.change(input,{target:{value:'1h30m'}});fireEvent.blur(input);expect(input).toHaveValue('1 hr 30 min');expect(screen.getByText("It's a match!")).toBeVisible()
  expect(screen.getByText('Use either 12-hour or 24-hour time (e.g., 2:30 PM or 14:30).')).toBeVisible()
  expect(api.saveAvailability).not.toHaveBeenCalled()
 })
@@ -226,4 +234,19 @@ test('secondary Leave group button preserves the lone creator confirmation and c
   fireEvent.click(leave);expect(confirm).toHaveBeenCalledTimes(1);expect(api.leave).not.toHaveBeenCalled()
   fireEvent.click(leave);await waitFor(()=>expect(api.leave).toHaveBeenCalledWith('Alpha',expect.any(String)))
  }finally{confirm.mockRestore()}
+})
+
+test('custom course selector keeps creation eligibility and resets selections when the offering changes',async()=>{
+ const {api,classmatesApi}=fixture();vi.mocked(api.candidates).mockResolvedValue([{student_id:'peer',name:'Eligible peer',major:null}])
+ const courses=[{id:'one',databaseId:'one',code:'CSE 416',section:'03',professorFirstName:'Shuai',professorLastName:'Mu',verificationStatus:'verified'},{id:'two',databaseId:'two',code:'CSE 310',section:'01',professorFirstName:'Aruna',professorLastName:'Balasubramanian',verificationStatus:'verified'}]
+ render(<StudyGroups userId="self" courses={courses} api={api} classmatesApi={classmatesApi} onGoToCourses={vi.fn()}/>);fireEvent.click(screen.getAllByRole('button',{name:/Create group$/})[0]);const modal=screen.getByRole('dialog',{name:'Create a group'});fireEvent.click(await within(modal).findByRole('checkbox'));fireEvent.change(within(modal).getByLabelText('Group name'),{target:{value:'My group'}});expect(within(modal).getByRole('button',{name:'Create group and invite'})).toBeEnabled()
+ const selector=within(modal).getByRole('combobox',{name:'Shared course'});fireEvent.keyDown(selector,{key:'ArrowDown'});fireEvent.keyDown(selector,{key:'End'});fireEvent.keyDown(selector,{key:'Enter'});expect(within(modal).getByText('0/7 selected')).toBeInTheDocument();expect(within(modal).getByRole('button',{name:'Create group and invite'})).toBeDisabled();await waitFor(()=>expect(api.candidates).toHaveBeenLastCalledWith({courseCode:'CSE 310',section:'01',professorFirstName:'Aruna',professorLastName:'Balasubramanian'},undefined,''));expect(await within(modal).findByRole('checkbox')).not.toBeChecked()
+})
+
+test('landing counts and pending badges use authorized data, and group colors survive opening, reordering and another viewer',async()=>{
+ const {api,classmatesApi,groups}=fixture();groups[0].pending_count=2
+ const props={courses:[],api,classmatesApi,onGoToCourses:vi.fn()};const first=render(<StudyGroups {...props} userId="self"/>);const alpha=await screen.findByRole('button',{name:/Alpha/});const beta=screen.getByRole('button',{name:/Beta/});const theme=alpha.getAttribute('data-group-color'),background=alpha.style.getPropertyValue('--study-group-bg')
+ expect(screen.getByText('BETTER TOGETHER')).toBeInTheDocument();expect(screen.getByText('2 groups')).toBeInTheDocument();expect(within(alpha).getByText('2 pending invitations')).toBeInTheDocument();expect(beta.querySelector('.study-pending-count')).toBeNull();expect(api.list).toHaveBeenCalledTimes(1);expect(api.candidates).not.toHaveBeenCalled()
+ fireEvent.click(alpha);const header=document.querySelector('.study-detail-header') as HTMLElement;expect(header).toHaveAttribute('data-group-color',theme);expect(header.style.getPropertyValue('--study-group-bg')).toBe(background);expect(document.querySelector('.study-landing-hero')).toHaveAttribute('hidden');expect(screen.getByRole('button',{name:'Leave group'})).toBeInTheDocument();expect(screen.getByRole('heading',{name:'Your availability'})).toBeInTheDocument()
+ first.unmount();vi.mocked(api.list).mockResolvedValue([...groups].reverse());render(<StudyGroups {...props} userId="peer"/>);const same=await screen.findByRole('button',{name:/Alpha/});expect(same).toHaveAttribute('data-group-color',theme);expect(same.style.getPropertyValue('--study-group-bg')).toBe(background);expect(api.create).not.toHaveBeenCalled()
 })

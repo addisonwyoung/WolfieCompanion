@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import DashboardIcon from './DashboardIcon'
+import DashboardMenu from './DashboardMenu'
+import { Avatar } from './Profile'
 import type { DiscoverableStudent, FriendApi, FriendRelationship, FriendStudent } from './friendshipApi'
 import type { LoadState } from './useFriendships'
 
@@ -59,7 +62,7 @@ export default function Friends({ friends, busyIds, onRetry, onViewProfile, onUn
   }, [open])
   return <section className="panel friend-requests" aria-label="Friends">
     <button className="friend-requests-trigger" type="button" aria-label="Friends" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-expanded={open}>
-      Friends <span className="friend-list-count">{friends.status === 'success' ? friends.data.length : ' '}</span>
+      <DashboardIcon kind="heart"/><span className="connection-label">Friends</span> <span className="friend-list-count">{friends.status === 'success' ? friends.data.length : friends.status === 'loading' ? 'Loading...' : 'Unavailable'}</span><span className="connection-chevron" aria-hidden="true">›</span>
     </button>
     <dialog className="friend-dialog" ref={dialog} aria-labelledby="friends-heading" onCancel={event => { event.preventDefault(); closeFriends() }} onKeyDown={event => {
       if (event.key !== 'Tab') return
@@ -69,7 +72,7 @@ export default function Friends({ friends, busyIds, onRetry, onViewProfile, onUn
       if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus() }
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() }
     }}>
-      <div className="section-top"><h2 id="friends-heading">{adding ? 'Add a Friend' : 'Friends'}</h2><div className="friend-dialog-heading-actions">{adding ? <button type="button" onClick={() => { setAdding(false); setSearch(''); setSendError('') }}>Back to Friends</button> : <button type="button" onClick={openAddFriend}>Add a Friend</button>}<button type="button" onClick={closeFriends} aria-label="Close friends">Close</button></div></div>
+      <div className="section-top"><h2 id="friends-heading">{adding ? 'Add a Friend' : 'Friends'}</h2><div className="friend-dialog-heading-actions">{adding ? <button type="button" onClick={() => { setAdding(false); setSearch(''); setSendError('') }}>Back to Friends</button> : <button type="button" onClick={openAddFriend}>Add a Friend</button>}<button type="button" onClick={closeFriends} className="dashboard-close" aria-label="Close friends"><DashboardIcon kind="close"/></button></div></div>
       {adding ? <>
         <label className="friend-search-label" htmlFor="add-friend-search">Search students</label>
         <input id="add-friend-search" type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Type a student's name" />
@@ -91,19 +94,27 @@ export default function Friends({ friends, busyIds, onRetry, onViewProfile, onUn
       </> : <>
       {friends.status === 'loading' && <p role="status">Loading friends…</p>}
       {friends.status === 'error' && <div role="alert"><p>Unable to load your friends.</p><button type="button" onClick={onRetry}>Retry friends</button></div>}
-      {friends.status === 'success' && !friends.data.length && <p className="empty-state">Accepted friends will appear here.</p>}
+      {friends.status === 'success' && !friends.data.length && <div className="compact-empty"><h3>No friends yet</h3><p>Accepted friends will appear here.</p></div>}
       {friends.status === 'success' && !!friends.data.length && <>
         <label className="friend-search-label" htmlFor="friends-search">Search friends</label>
         <input id="friends-search" type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Type a friend's name" />
         {!filteredFriends.length ? <p className="empty-state" role="status">No friends match your search.</p> : <ul className="friend-request-list">{filteredFriends.map(friend => <li className="panel friend-request-card" key={friend.student_id}>
-        <div><h3>{friend.name}</h3><p className="student-major">{friend.major?.trim() || 'Major not added'}</p></div>
-        <div className="friend-card-actions">
-          <button type="button" aria-label={`View profile of ${friend.name}`} onClick={() => onViewProfile(friend.student_id)}>View profile</button>
-          <button type="button" className="remove-friend-button" aria-label={`Remove ${friend.name} as friend`} disabled={busyIds.has(friend.student_id)} onClick={() => onUnfriend(friend.student_id)}>{busyIds.has(friend.student_id) ? 'Removing…' : 'Remove friend'}</button>
-        </div>
+        <FriendAvatar friend={friend} api={api}/><div className="friend-row-identity"><h3>{friend.name}</h3><p className="student-major">{friend.major?.trim() || 'Major not added'}</p></div>
+        <div className="friend-card-actions"><button type="button" aria-label={`View profile of ${friend.name}`} onClick={() => onViewProfile(friend.student_id)}>View profile</button><DashboardMenu label={`Actions for ${friend.name}`} disabled={busyIds.has(friend.student_id)} actions={[{ label: 'Remove friend', icon: 'trash', destructive: true, run: () => onUnfriend(friend.student_id) }]}/>{busyIds.has(friend.student_id) && <span role="status">Removing...</span>}</div>
       </li>)}</ul>}
       </>}
       </>}
     </dialog>
   </section>
+}
+
+function FriendAvatar({ friend, api }: { friend: FriendStudent; api: FriendApi }) {
+  const [loaded, setLoaded] = useState<{ id: string; url: string } | null>(null)
+  useEffect(() => {
+    if (!friend.has_shared_avatar) return
+    const controller = new AbortController(); let active = true, url = ''
+    void api.picture(friend.student_id, controller.signal).then(blob => { if (active) { url = URL.createObjectURL(blob); setLoaded({ id: friend.student_id, url }) } }).catch(() => {})
+    return () => { active = false; controller.abort(); if (url) URL.revokeObjectURL(url) }
+  }, [friend.student_id, friend.has_shared_avatar, api])
+  return <Avatar name={friend.name} url={friend.has_shared_avatar && loaded?.id === friend.student_id ? loaded.url : undefined}/>
 }

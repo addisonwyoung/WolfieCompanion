@@ -95,7 +95,7 @@ try {
     await reload()
     await send('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: width === 375 })
     await fit()
-    assert.equal(await evaluate(`${q('time')}.textContent`), 'Oct 21, 2026')
+    assert.equal(await evaluate(`${q('.academic-deadline time')}.textContent`), 'Wednesday, October 21, 2026')
     assert.equal(await evaluate(`${q('.academic-deadline')}.textContent.includes('2:30 PM')`), true)
     await screenshot(`agenda-${width}.png`)
 
@@ -113,7 +113,7 @@ try {
     // Create and same-dialog discard, native focus containment and inertness.
     await click(button('Add item')); await expectDialog('Add academic item')
     assert.equal(await evaluate('document.activeElement.name'), 'title')
-    assert.notEqual(await evaluate('getComputedStyle(document.activeElement).outlineStyle'), 'none')
+    assert.equal(await evaluate(`(()=>{const style=getComputedStyle(document.activeElement);return style.outlineStyle!=='none'||(style.boxShadow!=='none'&&style.borderColor==='rgb(173, 35, 52)')})()`), true, 'visible keyboard focus outline or brand border and halo')
     await focusTrap(); await backdropAndBackground(); await screenshot(`editor-${width}.png`)
     await fill('title', title); await fill('due_date', '2026-10-23')
     await click(q('dialog[open] summary')); await fill('notes', 'Draft notes that must survive confirmation')
@@ -225,7 +225,7 @@ try {
     await click(q(`[data-calendar-day="${today}"]`))
     assert.equal(await evaluate('document.querySelectorAll("[data-calendar-item]").length'), 9, 'all types and statuses reachable')
     assert.equal(await evaluate(`${q('[data-calendar-item="calendar-1"]')}.textContent.includes('Completed')`), true)
-    assert.equal(await evaluate(`${q('[data-calendar-item="calendar-2"]')}.textContent.includes('2:30 PM America/New_York')`), true)
+    assert.equal(await evaluate(`${q('[data-calendar-item="calendar-2"] .calendar-event-time')}.textContent`), '2:30 PM', 'stored campus wall time stays unchanged in a different browser timezone')
     const originalMonth = await evaluate(`${q('[data-calendar-heading]')}.textContent`)
     await fit(); await screenshot(`calendar-${width}.png`)
     await click(button('Next month')); assert.equal(await evaluate('document.querySelectorAll("[data-calendar-item]").length'), 0)

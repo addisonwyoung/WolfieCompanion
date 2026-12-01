@@ -50,6 +50,18 @@ describe('friend request inbox', () => {
 })
 
 describe('friends list', () => {
+  it('only requests a friend picture when the existing authorized projection permits it',async()=>{
+    const picture=vi.fn().mockRejectedValue(Error('Picture unavailable'))
+    const api={picture} as unknown as FriendApi
+    const base={busyIds:new Set<string>(),onRetry:vi.fn(),onViewProfile:vi.fn(),onUnfriend:vi.fn(),onOpenRequests:vi.fn(),api}
+    const friend={...peer,has_shared_avatar:false}
+    const {rerender}=render(<Friends {...base} friends={{status:'success',data:[friend]}}/> )
+    fireEvent.click(screen.getByRole('button',{name:'Friends'}));expect(picture).not.toHaveBeenCalled()
+    rerender(<Friends {...base} friends={{status:'success',data:[{...friend,has_shared_avatar:true}]}}/> )
+    await waitFor(()=>expect(picture).toHaveBeenCalledWith('peer',expect.any(AbortSignal)))
+    expect(screen.getByText('Peer Student')).toBeInTheDocument()
+    expect(screen.queryByRole('img')).not.toBeInTheDocument()
+  })
   it.each([
     ['accepted', 'none'],
     ['none', 'accepted'],
@@ -92,7 +104,7 @@ describe('friends list', () => {
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search friends' }), { target: { value: '' } })
     fireEvent.click(screen.getByRole('button', { name: 'View profile of Accepted Friend' }))
     expect(onViewProfile).toHaveBeenCalledWith('friend')
-    fireEvent.click(screen.getByRole('button', { name: 'Remove Accepted Friend as friend' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Actions for Accepted Friend' }));fireEvent.click(screen.getByRole('menuitem',{name:'Remove friend'}))
     expect(onUnfriend).toHaveBeenCalledWith('friend')
   })
 })
@@ -106,7 +118,7 @@ describe('course relationship controls', () => {
     ])
     const onSendFriend = vi.fn(), onOpenFriendRequests = vi.fn(), onViewProfile = vi.fn()
     render(<CourseBrowser {...baseBrowser} recommendations={{ status: 'success', candidates: [peer, { ...peer, student_id: 'another', name: 'Another Student' }, { ...peer, student_id: 'friend', name: 'Already Friend' }] }} relationshipById={relationshipById} friendActionBusy={new Set()} onSendFriend={onSendFriend} onOpenFriendRequests={onOpenFriendRequests} onViewProfile={onViewProfile} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Recommendations' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Recommendations' }))
     fireEvent.click(screen.getByRole('button', { name: 'Send friend request again' }))
     fireEvent.click(screen.getByRole('button', { name: 'Respond to friend request' }))
     expect(onSendFriend).toHaveBeenCalledWith('peer', 'CSE 310', '01', 'Ada', 'Lovelace')

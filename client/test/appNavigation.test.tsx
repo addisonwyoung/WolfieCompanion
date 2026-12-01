@@ -102,7 +102,7 @@ test('icon notifications retain badge, read/details/settings/clear interactions 
   await user.click(screen.getByRole('button', { name: 'Cancel', exact: true }))
   await user.click(screen.getByRole('button', { name: 'Notifications', exact: true }))
   await user.click(screen.getByRole('button', { name: 'Clear reminder for Midterm' }))
-  await screen.findByText(/No reminders/)
+  await screen.findByText(/You're all caught up/)
 })
 
 test('account menu is the only sign-out entry and invokes the supplied sign-out action', async () => {

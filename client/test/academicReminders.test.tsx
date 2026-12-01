@@ -24,6 +24,20 @@ function fixture(count=1){let rows=Array.from({length:count},(_,i)=>note(i+1)),s
 const checkItem=vi.fn(async()=>true)
 function view(api:ReminderApi,onViewItem=vi.fn()){return <AcademicReminderProvider api={api}><NotificationBell checkItem={checkItem} onViewItem={onViewItem}/></AcademicReminderProvider>}
 async function bell(){fireEvent.click(await screen.findByRole('button',{name:/^Notifications/}));await screen.findByRole('heading',{name:'Reminders'})}
+
+test('reminder API replacement clears prior rows/settings immediately and initial loading is not an empty state',async()=>{
+ const f=fixture(),other=fixture(0),pending=deferred<void>();vi.mocked(other.api.refresh).mockReturnValue(pending.promise)
+ const {rerender}=render(view(f.api));await bell();await screen.findByRole('button',{name:/^Exam 1CSE/})
+ rerender(view(other.api));expect(screen.queryByText('Exam 1')).not.toBeInTheDocument();await bell();expect(screen.getByRole('status')).toHaveTextContent('Loading reminders');expect(screen.queryByText(/You're all caught up/)).not.toBeInTheDocument()
+ await act(async()=>pending.resolve());await screen.findByText(/You're all caught up/)
+})
+
+test('initial reminders and loaded empty panels remain stable across a background focus refresh',async()=>{
+ const f=fixture(0),pending=deferred<void>();render(view(f.api));await bell();const heading=await screen.findByRole('heading',{name:"You're all caught up"})
+ vi.mocked(f.api.refresh).mockReturnValueOnce(pending.promise);act(()=>window.dispatchEvent(new Event('focus')))
+ expect(screen.getByRole('heading',{name:"You're all caught up"})).toBe(heading);expect(screen.queryByText('Loading reminders…')).not.toBeInTheDocument()
+ await act(async()=>pending.resolve());expect(screen.getByRole('heading',{name:"You're all caught up"})).toBe(heading)
+})
 test('strict reminder parsing and typed scoped API reject forged shape and preserve errors',async()=>{
  expect(parseSettings(defaultReminderSettings)).toEqual(defaultReminderSettings);for(const v of [['day','day'],['bad'],null])expect(()=>parseOffsets(v)).toThrow();expect(parseReminder({...note(),owner:'secret'})).toEqual(note());expect(()=>parseReminder({...note(),item_id:'bad'})).toThrow()
  const result={data:{rows:[note()],unread:4},error:null as {code:string}|null};const rpc=vi.fn(()=>({then:(r:unknown)=>Promise.resolve(result).then(r as never),abortSignal:async()=>result}));const api=reminderApi({rpc} as unknown as SupabaseClient);expect((await api.list(new AbortController().signal)).unread).toBe(4);await api.read(uid(1));expect(rpc).toHaveBeenLastCalledWith('academic_reminder_read',{p_id:uid(1)});result.error={code:'PGRST202'};await expect(api.settings(new AbortController().signal)).rejects.toThrow('not set up');await expect(api.clear('bad')).rejects.toThrow('Invalid')
@@ -57,7 +71,7 @@ test('Strict Mode opening shares the pending read result and keeps read status a
  page.unmount()
 })
 test('individual clear persists and failed clear retains context until explicit retry',async()=>{
- const f=fixture();vi.mocked(f.api.clear).mockRejectedValueOnce(Error('Offline'));render(view(f.api));await bell();fireEvent.click(await screen.findByRole('button',{name:'Clear reminder for Exam 1'}));await screen.findByText('Offline');expect(f.rows).toHaveLength(1);fireEvent.click(screen.getByRole('button',{name:'Clear reminder for Exam 1'}));await screen.findByText(/No reminders/);expect(f.rows).toHaveLength(0);expect(f.api.read).not.toHaveBeenCalled()
+ const f=fixture();vi.mocked(f.api.clear).mockRejectedValueOnce(Error('Offline'));render(view(f.api));await bell();fireEvent.click(await screen.findByRole('button',{name:'Clear reminder for Exam 1'}));await screen.findByText('Offline');expect(f.rows).toHaveLength(1);fireEvent.click(screen.getByRole('button',{name:'Clear reminder for Exam 1'}));await screen.findByText(/You're all caught up/);expect(f.rows).toHaveLength(0);expect(f.api.read).not.toHaveBeenCalled()
 })
 test('clear all includes unloaded pages and retry retains original server bound, preserving new arrivals',async()=>{
  const f=fixture(25);vi.mocked(f.api.clearAll).mockRejectedValueOnce(Error('Lost response'));render(view(f.api));await screen.findByRole('button',{name:'Notifications, 25 unread'});await bell();expect(screen.getAllByRole('button',{name:/^Clear reminder for/})).toHaveLength(20);fireEvent.click(screen.getByRole('button',{name:'Clear all'}));await screen.findByText('Lost response');f.incoming();fireEvent.click(screen.getByRole('button',{name:'Retry clear all'}));await screen.findByRole('button',{name:/^Exam 999CSE/});expect(f.api.bound).toHaveBeenCalledOnce();expect(f.api.clearAll).toHaveBeenNthCalledWith(1,25);expect(f.api.clearAll).toHaveBeenNthCalledWith(2,25);expect(f.rows).toHaveLength(1)
@@ -72,7 +86,7 @@ test('paged retry uses same cursor and full count; Escape closes dropdown withou
  const f=fixture(25);render(view(f.api));await bell();await screen.findByRole('button',{name:'Load more reminders'});vi.mocked(f.api.list).mockRejectedValueOnce(Error('Page failed'));fireEvent.click(screen.getByRole('button',{name:'Load more reminders'}));await screen.findByText('Page failed');fireEvent.click(screen.getByRole('button',{name:'Load more reminders'}));await waitFor(()=>expect(screen.getAllByRole('button',{name:/^Clear reminder for/})).toHaveLength(25));const calls=vi.mocked(f.api.list).mock.calls;expect(calls.at(-1)?.[1]?.id).toBe(calls.at(-2)?.[1]?.id);fireEvent.keyDown(document,{key:'Escape'});expect(screen.queryByRole('heading',{name:'Reminders'})).not.toBeInTheDocument();expect(f.api.read).not.toHaveBeenCalled()
 })
 test('account replacement ignores late settings/read/clear and refresh responses',async()=>{
- const f=fixture(),late=deferred<void>();vi.mocked(f.api.clear).mockReturnValueOnce(late.promise);const {rerender}=render(<div key="one">{view(f.api)}</div>);await bell();fireEvent.click(await screen.findByRole('button',{name:'Clear reminder for Exam 1'}));const other=fixture(0);rerender(<div key="two">{view(other.api)}</div>);await act(async()=>late.resolve());await bell();await screen.findByText(/No reminders/);expect(screen.queryByText('Exam 1')).not.toBeInTheDocument()
+ const f=fixture(),late=deferred<void>();vi.mocked(f.api.clear).mockReturnValueOnce(late.promise);const {rerender}=render(<div key="one">{view(f.api)}</div>);await bell();fireEvent.click(await screen.findByRole('button',{name:'Clear reminder for Exam 1'}));const other=fixture(0);rerender(<div key="two">{view(other.api)}</div>);await act(async()=>late.resolve());await bell();await screen.findByText(/You're all caught up/);expect(screen.queryByText('Exam 1')).not.toBeInTheDocument()
 })
 test('foreground refresh discovers arrivals without opening planner and hidden visibility pauses refresh',async()=>{
  const f=fixture(0);function Status(){const state=useAcademicReminders()!;return <p>Count {state.unread}</p>};render(<AcademicReminderProvider api={f.api}><Status/></AcademicReminderProvider>);await screen.findByText('Count 0');f.incoming();fireEvent.focus(window);await screen.findByText('Count 1');expect(f.api.refresh).toHaveBeenCalledTimes(2)
@@ -87,10 +101,10 @@ test('master settings save failure keeps draft and permits explicit retry',async
 for(const kind of ['read','saveSettings'] as const)test(`pending ${kind} cannot populate replacement account`,async()=>{
  const f=fixture(),late=deferred<never>();vi.mocked(f.api[kind]).mockReturnValueOnce(late.promise);
  const {rerender}=render(<div key="a">{view(f.api)}</div>);await bell();if(kind==='read'){fireEvent.click(await screen.findByRole('button',{name:/^Exam 1CSE/}))}else{await waitFor(()=>expect(screen.getByRole('button',{name:'Reminder settings'})).toBeEnabled());fireEvent.click(screen.getByRole('button',{name:'Reminder settings'}));fireEvent.click(screen.getByRole('button',{name:'Save settings'}))}
- await waitFor(()=>expect(f.api[kind]).toHaveBeenCalledOnce());const other=fixture(0);rerender(<div key="b">{view(other.api)}</div>);await act(async()=>late.resolve(defaultReminderSettings as never));await bell();await screen.findByText(/No reminders/);expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+ await waitFor(()=>expect(f.api[kind]).toHaveBeenCalledOnce());const other=fixture(0);rerender(<div key="b">{view(other.api)}</div>);await act(async()=>late.resolve(defaultReminderSettings as never));await bell();await screen.findByText(/You're all caught up/);expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })
 test('hidden app stops polling and returning refreshes; stale initial reads never restore old reminders',async()=>{
- const f=fixture(),late=deferred<void>();vi.mocked(f.api.refresh).mockReturnValueOnce(late.promise);const {rerender}=render(<div key="old">{view(f.api)}</div>);const other=fixture(0);rerender(<div key="new">{view(other.api)}</div>);await act(async()=>late.resolve());await bell();await screen.findByText(/No reminders/);
+ const f=fixture(),late=deferred<void>();vi.mocked(f.api.refresh).mockReturnValueOnce(late.promise);const {rerender}=render(<div key="old">{view(f.api)}</div>);const other=fixture(0);rerender(<div key="new">{view(other.api)}</div>);await act(async()=>late.resolve());await bell();await screen.findByText(/You're all caught up/);
  const getter=vi.spyOn(document,'visibilityState','get').mockReturnValue('hidden');fireEvent(document,new Event('visibilitychange'));const count=vi.mocked(other.api.refresh).mock.calls.length;fireEvent.focus(window);expect(other.api.refresh).toHaveBeenCalledTimes(count);getter.mockReturnValue('visible');fireEvent(document,new Event('visibilitychange'));await waitFor(()=>expect(other.api.refresh).toHaveBeenCalledTimes(count+1));getter.mockRestore()
 })
 test('item normalization handles distinct overrides and missing reminder columns preserve core CRUD',async()=>{

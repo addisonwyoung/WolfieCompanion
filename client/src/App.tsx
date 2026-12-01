@@ -14,6 +14,9 @@ import { useCourseRecommendations } from './useCourseRecommendations'
 import { friendApi } from './friendshipApi'
 import { useFriendships } from './useFriendships'
 import Profile from './Profile'
+import DashboardHero from './DashboardArtwork'
+import Connections from './Connections'
+import './Dashboard.css'
 import ClassmateProfile from './PeerProfileDialog'
 import FriendProfileDialog from './FriendProfileDialog'
 import FriendRequests from './FriendRequests'
@@ -113,11 +116,12 @@ function AccountWorkspace({ client, navigationHost }: { client: SupabaseClient; 
       {navigation}
       {!!account.cleanupPaths.length && <div role="status" className="cleanup-notice"><p>An unused picture still needs cleanup. Your saved profile is safe.</p><button onClick={() => void account.retryCleanup()}>Retry picture cleanup</button></div>}
       <div hidden={view !== 'dashboard'}>
-        <div className="welcome"><p className="eyebrow">YOUR CAMPUS, A LITTLE CLOSER</p><h1>Find your people.</h1><p>Shared courses. Common interests. Connections start here.</p></div>
+        <DashboardHero/>
         <div className="dashboard"><div className="profile-column"><Profile profile={account.profile} onSave={account.saveProfile} pictureUrl={account.api.pictureUrl} />
-          <BlockedStudentsSection privacy={privacy} />
+          <Connections>
           <Friends key={`friends-${account.userId}-${view}-${privacyEpoch}`} friends={friendState.friends} busyIds={friendState.busyIds} onRetry={friendState.retry} onViewProfile={setFriendProfileId} onUnfriend={id => { void friendState.unfriend(id) }} api={friendsApi} onOpenRequests={() => document.querySelector<HTMLButtonElement>('[aria-label="Friend requests"] .friend-requests-trigger')?.click()} relationshipById={friendState.relationshipById} />
           <FriendRequests key={`friend-requests-${view}`} incoming={friendState.inbox.data} loading={friendState.inbox.status === 'loading'} error={friendState.inbox.status === 'error'} busyIds={friendState.busyIds} onRespond={(id, action) => { void friendState.respond(id, action) }} onViewProfile={setFriendProfileId} onRetry={friendState.retry} />
+          <BlockedStudentsSection privacy={privacy} /></Connections>
         </div><CourseBrowser client={client} enrolledCourses={account.courses} onAddClasses={account.saveClasses} onEditCourse={account.editCourse} onRemoveCourse={async enrollmentId => { setPeer(null); await account.removeCourse(enrollmentId) }} professorCatalog={professorCatalog} selectedId={selected} onSelect={id => { setPeer(null); setSelectedId(id) }} onViewProfile={id => { if (selectedCourse?.section && selectedCourse.professorFirstName && selectedCourse.professorLastName) setPeer({ id, user: account.userId, course: selectedCourse.code, section: selectedCourse.section, professorFirstName: selectedCourse.professorFirstName, professorLastName: selectedCourse.professorLastName }) }} roster={roster} onRetry={roster.retry} profile={account.profile} recommendations={recommendations} onRetryRecommendations={recommendations.retry}
           relationshipById={friendState.relationshipById} friendActionBusy={friendState.busyIds} onSendFriend={(id, code, section, firstName, lastName) => friendState.send(code, section, firstName, lastName, id)} onOpenFriendRequests={() => document.querySelector<HTMLButtonElement>('[aria-label="Friend requests"] .friend-requests-trigger')?.click()} />
         </div>

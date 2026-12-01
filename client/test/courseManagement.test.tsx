@@ -1,3 +1,4 @@
+import './academicDialogSupport'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import CourseBrowser from '../src/CourseBrowser'
@@ -11,11 +12,15 @@ const props = {
 }
 
 describe('dashboard course management', () => {
+  it('contextual actions do not select a course and support keyboard dismissal',()=>{
+    const onSelect=vi.fn();render(<CourseBrowser {...props} onSelect={onSelect} onEditCourse={vi.fn()} onRemoveCourse={vi.fn()}/> )
+    const trigger=screen.getByRole('button',{name:'Actions for CSE 310'});fireEvent.click(trigger);expect(onSelect).not.toHaveBeenCalled();fireEvent.keyDown(screen.getByRole('menu'),{key:'End'});expect(screen.getByRole('menuitem',{name:'Delete course'})).toHaveFocus();fireEvent.keyDown(screen.getByRole('menu'),{key:'Escape'});expect(trigger).toHaveFocus();expect(screen.queryByRole('menu')).not.toBeInTheDocument();expect(onSelect).not.toHaveBeenCalled()
+  })
   it('prefills edits, validates duplicates, and selects the updated course', async () => {
     const onEditCourse = vi.fn().mockResolvedValue({ ...course, id: 'bio-201-section-01-prof-ada-lovelace', code: 'BIO 201' })
     const onSelect = vi.fn()
     render(<CourseBrowser {...props} onSelect={onSelect} onEditCourse={onEditCourse} enrolledCourses={[course, { ...course, id: 'bio-201', enrollmentId: 'enrollment-2', code: 'BIO 201' }]} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Edit CSE 310' }))
+    fireEvent.click(screen.getByRole('button',{name:'Actions for CSE 310'}));fireEvent.click(screen.getByRole('menuitem',{name:'Edit course'}))
     expect(screen.getByRole('dialog')).toBeInTheDocument()
     expect(screen.getByLabelText('Course Code')).toHaveValue('CSE 310')
     fireEvent.change(screen.getByLabelText('Course Code'), { target: { value: 'BIO 201' } })
@@ -33,7 +38,7 @@ describe('dashboard course management', () => {
     const onRemoveCourse = vi.fn().mockResolvedValue(undefined)
     const onSelect = vi.fn()
     render(<CourseBrowser {...props} onSelect={onSelect} onRemoveCourse={onRemoveCourse} enrolledCourses={[course, { ...course, id: 'bio-201', enrollmentId: 'enrollment-2', code: 'BIO 201' }]} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Delete CSE 310' }))
+    fireEvent.click(screen.getByRole('button',{name:'Actions for CSE 310'}));fireEvent.click(screen.getByRole('menuitem',{name:'Delete course'}))
     expect(screen.getByRole('alertdialog')).toHaveTextContent('This removes the course from your dashboard. Its assignments, reminders, and your review for that course offering will also be permanently deleted.')
     expect(onRemoveCourse).not.toHaveBeenCalled()
     fireEvent.click(screen.getByRole('button', { name: 'Remove course' }))
@@ -45,7 +50,7 @@ describe('dashboard course management', () => {
   it('keeps the edit dialog open with a retry message when the server rejects the update', async () => {
     const onEditCourse = vi.fn().mockRejectedValue(new Error('Course could not be updated. Please retry.'))
     render(<CourseBrowser {...props} onEditCourse={onEditCourse} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Edit CSE 310' }))
+    fireEvent.click(screen.getByRole('button',{name:'Actions for CSE 310'}));fireEvent.click(screen.getByRole('menuitem',{name:'Edit course'}))
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Course could not be updated. Please retry.')
     expect(screen.getByRole('dialog')).toBeInTheDocument()

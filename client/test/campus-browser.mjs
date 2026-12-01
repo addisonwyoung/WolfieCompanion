@@ -45,6 +45,27 @@ try {
   await until(()=>evaluate('document.querySelectorAll(".campus-pin").length===100'))
   assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'),true,'no page overflow')
   assert.equal(await evaluate('document.querySelectorAll(".campus-location-list li").length'),100)
+  // Real long Campus Explorer layout, with no spacer or production height changes.
+  // CDP input verifies scrolling/policy, not OS-native rubber-banding.
+  await send('Emulation.setDeviceMetricsOverride',{width,height:600,deviceScaleFactor:1,mobile:width===375})
+  assert.equal(await evaluate('document.scrollingElement===document.documentElement&&document.scrollingElement.scrollHeight>innerHeight'),true,'Campus Explorer document is scrollable')
+  assert.equal(await evaluate('getComputedStyle(document.scrollingElement).overscrollBehaviorY'),'none')
+  assert.equal(await evaluate('getComputedStyle(document.scrollingElement).overscrollBehaviorX'),'auto')
+  await evaluate('window.scrollTo(0,document.scrollingElement.scrollHeight)');await sleep(150)
+  assert.equal(await evaluate('Math.abs(scrollY+innerHeight-document.scrollingElement.scrollHeight)<2'),true,'Campus Explorer bottom remains reachable')
+  await evaluate('window.scrollTo(0,0)');await sleep(150)
+  await send('Input.dispatchMouseEvent',{type:'mouseWheel',x:5,y:250,deltaX:0,deltaY:200});await sleep(250)
+  assert.equal(await evaluate('scrollY>0&&document.querySelector(".site-header").getBoundingClientRect().top===0'),true,'normal page wheel scroll and sticky header')
+  await evaluate('window.scrollTo(0,0)');await sleep(100)
+  if(width===375){
+   await send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:5,y:250}]})
+   for(const y of [290,340,390]){await send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:5,y}]});await sleep(30)}
+   await send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+  }else await send('Input.dispatchMouseEvent',{type:'mouseWheel',x:5,y:250,deltaX:0,deltaY:-400})
+  await sleep(150)
+  assert.equal(await evaluate('scrollY===0&&document.querySelector(".site-header").getBoundingClientRect().top===0'),true,'header flush after simulated top-boundary input')
+  console.log(`PASS Campus Explorer root scroll policy ${width}px: HTML scroller, vertical-only suppression, reachable bottom, normal scroll, simulated boundary input (not native bounce verification).`)
+  await send('Emulation.setDeviceMetricsOverride',{width,height:850,deviceScaleFactor:1,mobile:width===375})
   await evaluate('window.savedPin=document.querySelector(".campus-pin");document.querySelector(".campus-pin").focus()')
   await sleep(300)
   await until(()=>evaluate('!!document.querySelector(".leaflet-tooltip")'))
