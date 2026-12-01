@@ -1,3 +1,9 @@
+export function meetingMinutes(hours:string,minutes:string):number|null {
+ if(!/^\d*$/.test(hours)||!/^\d*$/.test(minutes)||(hours===''&&minutes===''))return null
+ const h=Number(hours),m=Number(minutes),total=h*60+m
+ return Number.isSafeInteger(h)&&Number.isSafeInteger(m)&&h<=24&&m<=59&&total>=1&&total<=1440?total:null
+}
+
 /** Display only: leave names with existing capitalization untouched. */
 export function formatProfessorName(name: string): string {
   if (name !== name.toLowerCase()) return name

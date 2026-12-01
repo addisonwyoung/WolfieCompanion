@@ -4,6 +4,12 @@ import type { ReminderApi, AcademicReminder, ReminderSettings } from './academic
 import { ReminderContext } from './reminderContext'
 import { academicItemsChangedEvent } from './academicItems'
 export default function AcademicReminderProvider({ api, children }: { api: ReminderApi; children: ReactNode }) {
+ // A replacement API represents a different data/authorization context, not a refresh.
+ const [scope,setScope]=useState({api,version:0})
+ if(scope.api!==api)setScope({api,version:scope.version+1})
+ return <ReminderSession key={scope.version} api={api}>{children}</ReminderSession>
+}
+function ReminderSession({ api, children }: { api: ReminderApi; children: ReactNode }) {
  const [rows,setRows]=useState<AcademicReminder[]>([]),[unread,setUnread]=useState(0),[settings,setSettings]=useState<ReminderSettings|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState(''),[actionError,setActionError]=useState(''),[batchRetry,setBatchRetry]=useState(false),[busy,setBusy]=useState(false),[more,setMore]=useState(false),[paging,setPaging]=useState(false)
  const alive=useRef(false),generation=useRef(0),controller=useRef<AbortController|null>(null),pages=useRef(1),writing=useRef(false),pageBusy=useRef(false),pageController=useRef<AbortController|null>(null),batchBound=useRef<number|null>(null)
  const reading=useRef(new Map<string,Promise<boolean>>())

@@ -2,11 +2,12 @@ import { useLayoutEffect, useRef } from 'react'
 
 // Presentation lifecycle only. Keeping the dialog in the account subtree makes
 // unmount authoritative: no prompt, pending focus callback, or global draft survives.
-export function useAcademicDialog(active = true) {
+export function useAcademicDialog(active = true, restoreFocus = false) {
   const ref = useRef<HTMLDialogElement>(null)
   useLayoutEffect(() => {
     if (!active) return
     const dialog = ref.current!
+    const origin=document.activeElement as HTMLElement|null
     const previousOverflow = document.body.style.overflow
     if (!dialog.open) dialog.showModal()
     document.body.style.overflow = 'hidden'
@@ -31,7 +32,8 @@ export function useAcademicDialog(active = true) {
       dialog.removeEventListener('keydown', containFocus)
       if (dialog.open) dialog.close()
       document.body.style.overflow = previousOverflow
+      if(restoreFocus && origin?.isConnected)origin.focus()
     }
-  }, [active])
+  }, [active,restoreFocus])
   return ref
 }

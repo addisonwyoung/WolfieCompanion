@@ -1,6 +1,7 @@
 // Synthetic browser fixture only; no network data or real students.
 import {createRoot} from 'react-dom/client'
 import StudyGroups from '../src/StudyGroups'
+import {NavigationHeader} from '../src/AppNavigation'
 import type {StudyGroup,StudyGroupApi} from '../src/studyGroupApi'
 import '../src/index.css'
 import '../src/App.css'
@@ -27,4 +28,6 @@ if(scenario==='completed')groups[0].tasks=(['yellow','pink','blue','green','lave
 groups[0].can_invite=true
 
 const api:StudyGroupApi={list:async()=>structuredClone(groups),candidates:async()=>[{student_id:'new-peer',name:'Alex Student',major:'Biology'}],create:async()=>groups[0].group_id,invite:async()=>{},respond:async()=>{},leave:async()=>{},saveAvailability:async()=>{},setMemberRole:async()=>{},addTask:async(_id,title,details,color='yellow')=>{const id=crypto.randomUUID();groups[0].tasks.push({id,title,details,color,is_complete:false,created_by:'self',created_by_name:'You',created_at:new Date().toISOString()});return id},updateTask:async(id,title,details,color)=>{const task=groups[0].tasks.find(task=>task.id===id)!;if(task.created_by!=='self')throw Error('Only the author can edit');Object.assign(task,{title,details,color})},setTaskColor:async(id,color)=>{groups[0].tasks.find(task=>task.id===id)!.color=color},setTaskComplete:async(id,value)=>{groups[0].tasks.find(task=>task.id===id)!.is_complete=value},deleteTask:async(id)=>{groups[0].tasks=groups[0].tasks.filter(task=>task.id!==id)}}
-createRoot(document.getElementById('root')!).render(<main><StudyGroups userId="self" courses={[{id:'course',code:'CSE 416',section:'01',verificationStatus:'verified'}]} api={api} classmatesApi={async()=>[]} onGoToCourses={()=>{}}/></main>)
+const landing=new URLSearchParams(location.search).get('landing')
+if(landing){groups[0].pending_count=1;if(landing==='many'){const base=structuredClone(groups[0]);for(let n=0;n<10;n++)groups.push({...structuredClone(base),group_id:`group-${n}`,name:`Campus study group ${n+3}`,pending_count:0})}if(landing==='empty')groups.splice(0)}
+createRoot(document.getElementById('root')!).render(<><NavigationHeader/><main><StudyGroups userId="self" courses={[{id:'course',code:'CSE 416',section:'01',verificationStatus:'verified'}]} api={api} classmatesApi={async()=>[]} onGoToCourses={()=>{}}/></main><footer><span>Wolfie Companion</span><span>A small step toward a more connected campus.</span></footer></>)

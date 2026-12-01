@@ -1,8 +1,10 @@
+import './academicDialogSupport'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { SavedCourse } from '../src/account'
 import StudyGroups from '../src/StudyGroups'
+import StudyInvitationPicker from '../src/StudyInvitationPicker'
 import { studyGroupApi } from '../src/studyGroupApi'
 import type { StudyGroup, StudyGroupApi } from '../src/studyGroupApi'
 const id=(n:number)=>`e1000000-0000-0000-0000-${String(n).padStart(12,'0')}`
@@ -115,7 +117,7 @@ test('invitation management displays authorized sent rows, states and server-bac
  const expires='2026-11-28T10:00:00Z'
  const api=apiFixture([{...group,pending_count:1,outgoing_invitations:[{student_id:id(3),name:'Known pending invitee',invitation_id:id(34),expires_at:expires,state:'pending'},{student_id:id(4),name:'Known expired invitee',invitation_id:id(35),expires_at:expires,state:'expired'}]}]);mount(api)
  fireEvent.click(await screen.findByRole('button',{name:/Shared workspace/}))
- expect(screen.getByText('2 accepted members')).toBeInTheDocument();expect(screen.getByText('1 pending invitation')).toBeInTheDocument()
+ expect(screen.getByText('2 accepted members')).toBeInTheDocument();expect(within(document.querySelector('.study-detail-header') as HTMLElement).getByText('1 pending invitation')).toBeInTheDocument()
  fireEvent.click(screen.getByRole('button',{name:'Members',exact:true}));fireEvent.click(screen.getByRole('button',{name:'Invite classmates',exact:true}))
  const picker=await screen.findByRole('region',{name:'Invite additional classmates'})
  expect(within(picker).getByText('5 places available')).toBeVisible();expect(within(picker).getByText(/expire after 7 days/)).toBeVisible()
@@ -147,3 +149,14 @@ test('invitation button is the only picker entry point and close retains its sea
  fireEvent.click(screen.getByRole('button',{name:'Close invitations'}));expect(search).not.toBeVisible();expect(toggle).toHaveFocus()
  fireEvent.click(toggle);expect(search).toHaveValue('Public');expect(toggle).toHaveAttribute('aria-expanded','true')
 })
+
+ test('existing-group invitation search debounces, keeps empty feedback stable, and retains selected classmates',async()=>{
+ vi.useFakeTimers()
+ try {
+  const api=apiFixture(),invite=vi.fn();vi.mocked(api.candidates).mockImplementation(async(_offering,_group,query='')=>query ? [] : [{student_id:id(3),name:'Public classmate',major:null}])
+  render(<StudyInvitationPicker api={api} group={group} disabled={false} onInvite={invite}/>);await act(async()=>{});fireEvent.click(screen.getByRole('checkbox'))
+  const search=screen.getByPlaceholderText('Search eligible classmates by name');fireEvent.change(search,{target:{value:'Nobody'}});act(()=>vi.advanceTimersByTime(299));expect(api.candidates).toHaveBeenCalledTimes(1);await act(async()=>vi.advanceTimersByTime(1));expect(screen.getByText('No eligible classmates found')).toBeInTheDocument();expect(screen.getByText('1 selected')).toBeInTheDocument()
+  fireEvent.change(search,{target:{value:'Nobody else'}});expect(screen.getByText('No eligible classmates found')).toBeInTheDocument();expect(screen.queryByText('Loading classmates...')).not.toBeInTheDocument();await act(async()=>vi.advanceTimersByTime(300))
+  fireEvent.change(search,{target:{value:''}});await act(async()=>{});expect(screen.getByRole('checkbox')).toBeChecked();fireEvent.click(screen.getByRole('button',{name:'Send invitations'}));expect(invite).toHaveBeenCalledWith([id(3)])
+ }finally{vi.useRealTimers()}
+ })

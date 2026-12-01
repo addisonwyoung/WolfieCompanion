@@ -127,7 +127,7 @@ export default function CourseBrowser({ enrolledCourses, onAddClasses, onEditCou
       {roster.status === 'loading' && <p role="status">Loading classmates…</p>}
       {roster.status === 'error' && <div className="panel empty-state"><p role="alert">Unable to load classmates. Please retry.</p><button onClick={onRetry}>Retry classmates</button></div>}
       {roster.status === 'success' && (classmates.length ? <ul className="roster">{classmates.map(student => <li key={student.student_id} className="panel student-card">
-        <Avatar name={student.name}/><div className="student-row-identity"><h3>{student.name}</h3><p className="student-major">{student.major ?? 'Major not added'}</p></div>{onViewProfile && <button onClick={() => onViewProfile(student.student_id)} aria-label={`View profile of ${student.name}`}>View profile</button>}
+        <StudentProfileAccess name={student.name} major={student.major} onOpen={onViewProfile ? ()=>onViewProfile(student.student_id) : undefined}/>
       </li>)}</ul> : <div className="panel empty-state"><h3>No classmates yet</h3><p className="muted">No other students have saved this section yet.</p></div>)}
       <details className="roster-privacy"><summary>About profile visibility</summary><p className="roster-note">Your name and major are visible to eligible students sharing this current-semester course section. You choose whether to share your year, interests, residence status, and picture in Edit profile. Optional details stay private until shared.</p></details>
       </> : <>
@@ -135,7 +135,7 @@ export default function CourseBrowser({ enrolledCourses, onAddClasses, onEditCou
       {recommendations.status === 'loading' && <p role="status">Loading course recommendations…</p>}
       {recommendations.status === 'error' && <div className="panel empty-state"><p role="alert">Unable to load course recommendations. Please retry.</p><button onClick={onRetryRecommendations}>Retry recommendations</button></div>}
       {recommendations.status === 'success' && (rankedRecommendations.length ? <ul className="recommendation-list">{rankedRecommendations.map(candidate => <li key={candidate.student_id} className="panel recommendation-card">
-        <div className="recommendation-identity"><Avatar name={candidate.name}/><div><h3>{candidate.name}</h3>{candidate.major && <p className="student-major">{candidate.major}</p>}</div></div>
+        <div className="recommendation-identity"><StudentProfileAccess name={candidate.name} major={candidate.major} onOpen={onViewProfile ? ()=>onViewProfile(candidate.student_id) : undefined}/></div>
         <Compatibility score={candidate.score} name={candidate.name}/>
         <div className="recommendation-common" aria-label="Things in common">
           <p className="recommendation-common-heading">Things in common</p>
@@ -148,8 +148,8 @@ export default function CourseBrowser({ enrolledCourses, onAddClasses, onEditCou
         {(() => {
           const relationship = relationshipById.get(candidate.student_id)?.relationship ?? 'none'
           const busy = friendActionBusy.has(candidate.student_id)
-          if (relationship === 'outgoing_pending') return <div className="recommendation-actions"><p role="status" className="friend-status recommendation-request-sent"><span aria-hidden="true">✓ </span>Friend request sent</p>{onViewProfile && <button type="button" className="recommendation-profile-button" aria-label={`View profile of ${candidate.name}`} onClick={() => onViewProfile(candidate.student_id)}>View profile</button>}</div>
-          if (relationship === 'incoming_pending') return <div className="recommendation-actions"><button type="button" className="respond-friend-request-button" onClick={onOpenFriendRequests}>Respond to friend request</button>{onViewProfile && <button type="button" className="recommendation-profile-button" aria-label={`View profile of ${candidate.name}`} onClick={() => onViewProfile(candidate.student_id)}>View profile</button>}</div>
+          if (relationship === 'outgoing_pending') return <div className="recommendation-actions"><p role="status" className="friend-status recommendation-request-sent"><span aria-hidden="true">✓ </span>Friend request sent</p></div>
+          if (relationship === 'incoming_pending') return <div className="recommendation-actions"><button type="button" className="respond-friend-request-button" onClick={onOpenFriendRequests}>Respond to friend request</button></div>
           if (relationship === 'accepted') return <p role="status" className="friend-status">Friends</p>
           const label = busy ? 'Sending friend request' : relationship === 'declined' ? 'Send friend request again' : 'Add friend'
           return <div className="recommendation-actions">
@@ -157,7 +157,7 @@ export default function CourseBrowser({ enrolledCourses, onAddClasses, onEditCou
               {busy ? <span aria-hidden="true">…</span> : <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="7" r="4" /><path d="M2.5 21a6.5 6.5 0 0 1 13 0M19 8v8m-4-4h8" /></svg>}
               <span>{busy ? 'Sending…' : 'Add friend'}</span>
             </button>
-            {onViewProfile && <button type="button" className="recommendation-profile-button" aria-label={`View profile of ${candidate.name}`} onClick={() => onViewProfile(candidate.student_id)}>View profile</button>}
+
           </div>
         })()}
       </li>)}</ul> : <div className="panel empty-state"><h3>No recommendations yet</h3><p className="muted">No other students that you are not currently friends with have saved this section.</p></div>)}
@@ -165,4 +165,9 @@ export default function CourseBrowser({ enrolledCourses, onAddClasses, onEditCou
       </>}
     </section>}
   </div>
+}
+
+function StudentProfileAccess({name,major,onOpen}:{name:string;major:string|null;onOpen?:()=>void}) {
+ const identity=<><Avatar name={name}/><span className="student-access-text"><strong>{name}</strong><span className="student-major">{major ?? 'Major not added'}</span></span></>
+ return onOpen ? <button type="button" className="student-profile-access" aria-label={`View profile of ${name}`} onClick={onOpen}>{identity}<span aria-hidden="true" className="student-access-chevron">{'\u203a'}</span></button> : <div className="student-profile-access">{identity}</div>
 }

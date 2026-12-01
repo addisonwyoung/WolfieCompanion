@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react'
 import DashboardIcon from './DashboardIcon'
+import DashboardMenu from './DashboardMenu'
 import { useEffect, useRef, useState } from 'react'
 import type { StudentPrivacyController } from './useStudentPrivacy'
 import type { StudentPrivacyApi, WarningContext } from './studentPrivacy'
 import { useSharedGroupWarnings } from './useSharedGroupWarnings'
 import './StudentPrivacyControls.css'
 
-export function StudentBlockAction({ privacy, student, name, onBlocked }: { privacy?: StudentPrivacyController; student: string; name: string; onBlocked?: () => void }) {
+export function StudentBlockAction({ privacy, student, name, onBlocked, menu = false }: { menu?: boolean; privacy?: StudentPrivacyController; student: string; name: string; onBlocked?: () => void }) {
   const [intent, setIntent] = useState<'block' | 'unblock' | null>(null), [error, setError] = useState(''), [message, setMessage] = useState('')
   const alive = useRef(true), pending = useRef(false)
   useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
@@ -25,7 +26,7 @@ export function StudentBlockAction({ privacy, student, name, onBlocked }: { priv
     finally { pending.current = false }
   }
   return <div className="student-block-action">
-    {!intent ? <button type="button" disabled={busy} onClick={() => { setIntent(blocked ? 'unblock' : 'block'); setMessage(''); setError('') }}>{blocked ? 'Unblock' : 'Block'} {name}</button> : <>
+    {!intent && menu ? <DashboardMenu label={`Profile actions for ${name}`} disabled={busy} actions={[{label:`${blocked?'Unblock':'Block'} ${name}`,destructive:!blocked,run:()=>{setIntent(blocked?'unblock':'block');setMessage('');setError('')}}]}/> : !intent ? <button type="button" disabled={busy} onClick={() => { setIntent(blocked ? 'unblock' : 'block'); setMessage(''); setError('') }}>{blocked ? 'Unblock' : 'Block'} {name}</button> : <>
       <p>{intent === 'unblock' ? 'Unblocking does not restore friendship or override either student’s messaging preferences.' : 'Blocking removes your friendship and pending friend requests, and prevents direct messages in both directions. It does not remove either student from shared groups.'}</p>
       <button type="button" disabled={busy} onClick={() => void perform()}>{busy ? 'Saving privacy change…' : error ? 'Retry privacy change' : intent === 'unblock' ? 'Confirm unblock' : 'Confirm block'}</button>
       <button type="button" disabled={busy} onClick={() => { setIntent(null); setError('') }}>Cancel privacy change</button>
@@ -40,7 +41,7 @@ export function BlockedStudentsSection({ privacy }: { privacy: StudentPrivacyCon
     <p className="blocked-students-explanation">Only your outgoing blocks appear here. Names were saved when you blocked the student; missing names stay private. Unblocking does not restore friendships or override other restrictions.</p>
     {privacy.loading && <p role="status">Loading blocked students…</p>}
     {privacy.error && <div role="alert"><p>{privacy.error}</p><button onClick={() => void privacy.refresh()}>Retry blocked students</button></div>}
-    {!privacy.loading && !privacy.error && !privacy.blocks.length && <p className="blocked-students-empty">You have not blocked any students.</p>}
+    {!privacy.loading && !privacy.error && !privacy.blocks.length && <div className="blocked-students-empty compact-empty"><h3>No blocked students</h3><p>You have not blocked any students.</p></div>}
     <ul>{privacy.blocks.map(row => <li key={row.student_id}><span>{row.name_snapshot?.trim() || 'Blocked student'}</span><StudentBlockAction privacy={privacy} student={row.student_id} name={row.name_snapshot?.trim() || 'Blocked student'} /></li>)}</ul>
     </div>
   </details>

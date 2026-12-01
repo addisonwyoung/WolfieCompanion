@@ -1,13 +1,10 @@
 import { useId, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { useAcademicDialog } from './useAcademicDialog'
+import { studyPastels as notePalette } from './studyPastels'
 import { noteColors } from './studyGroupApi'
 import type { NoteColor, StudyGroup, StudyGroupApi, StudyGroupTask } from './studyGroupApi'
 
-const notePalette: Record<NoteColor, [string,string]> = {
- yellow:['#FFF2C6','#E6CD7D'],pink:['#F9E1E7','#DDA9B7'],blue:['#E2ECF9','#A9BFDD'],
- green:['#E5EFDE','#B4CDA4'],lavender:['#EDE5F8','#C7B1E0'],peach:['#FBE6D5','#E6B89A'],
-}
 function Colors({value,onChange,disabled,label,context}:{context?:string;value:NoteColor;onChange:(color:NoteColor)=>void;disabled:boolean;label:string}){
  const radioName=useId()
  return <fieldset className="study-colors" aria-label={context} disabled={disabled}><legend>{label}</legend>{noteColors.map(color=><label key={color} title={color}><input type="radio" name={radioName} aria-label={color[0].toUpperCase()+color.slice(1)} checked={value===color} onChange={()=>onChange(color)}/><span style={{background:notePalette[color][0]}} aria-hidden="true">{value===color?'✓':''}</span></label>)}</fieldset>

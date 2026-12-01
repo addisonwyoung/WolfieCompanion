@@ -94,7 +94,7 @@ export default function Friends({ friends, busyIds, onRetry, onViewProfile, onUn
       </> : <>
       {friends.status === 'loading' && <p role="status">Loading friends…</p>}
       {friends.status === 'error' && <div role="alert"><p>Unable to load your friends.</p><button type="button" onClick={onRetry}>Retry friends</button></div>}
-      {friends.status === 'success' && !friends.data.length && <p className="empty-state">Accepted friends will appear here.</p>}
+      {friends.status === 'success' && !friends.data.length && <div className="compact-empty"><h3>No friends yet</h3><p>Accepted friends will appear here.</p></div>}
       {friends.status === 'success' && !!friends.data.length && <>
         <label className="friend-search-label" htmlFor="friends-search">Search friends</label>
         <input id="friends-search" type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Type a friend's name" />

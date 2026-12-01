@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import AcademicReminderProvider from '../src/AcademicReminderProvider'
 import NotificationBell from '../src/NotificationBell'
+import { NavigationHeader } from '../src/AppNavigation'
 import AcademicPlanner from '../src/AcademicPlanner'
 import { defaultReminderSettings } from '../src/academicReminders'
 import type { AcademicReminder, ReminderApi, ReminderSettings } from '../src/academicReminders'
@@ -29,7 +30,7 @@ export function Workspace({account}:{account:string}){
  },[account])
  useEffect(()=>{fixture.arrive=arrive},[arrive])
  const checkItem=useMemo(()=>async(id:string)=>(await items.load()).some(row=>row.id===id),[items])
- return <AcademicReminderProvider api={api}><div className="app"><h1>Reminders — synthetic fixture</h1><p>Account {account} · no hosted connection</p><nav className="app-nav"><NotificationBell checkItem={checkItem} onViewItem={id=>{setView('academic');setTarget({id,nonce:crypto.randomUUID()})}}/><button onClick={()=>setView('dashboard')}>Dashboard</button><button onClick={()=>setView('academic')}>Assignments &amp; Exams</button></nav>{view==='dashboard'&&<p>Dashboard</p>}<div hidden={view!=='academic'}><AcademicPlanner api={items} courses={courses} active={view==='academic'} onAddCourses={()=>{}} reminderTarget={target}/></div></div></AcademicReminderProvider>
+ return <AcademicReminderProvider api={api}><NavigationHeader><div className="header-navigation"><nav className="app-nav"><div className="header-primary"><button onClick={()=>setView('dashboard')}>Dashboard</button><button onClick={()=>setView('academic')}>Assignments &amp; Exams</button></div><div className="header-actions"><NotificationBell iconOnly checkItem={checkItem} onViewItem={id=>{setView('academic');setTarget({id,nonce:crypto.randomUUID()})}}/></div></nav></div></NavigationHeader><main><h1>Reminders — synthetic fixture</h1><p>Account {account} · no hosted connection</p>{view==='dashboard'&&<p>Dashboard</p>}<div hidden={view!=='academic'}><AcademicPlanner api={items} courses={courses} active={view==='academic'} onAddCourses={()=>{}} reminderTarget={target}/></div></main></AcademicReminderProvider>
 }
 export function App(){const [account,setAccount]=useState('one');useEffect(()=>{fixture.switchAccount=setAccount},[]);return <Workspace key={account} account={account}/>}
 createRoot(document.getElementById('root')!).render(<App/>);

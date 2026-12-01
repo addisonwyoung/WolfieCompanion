@@ -1,6 +1,9 @@
-export type DashboardIconKind = 'edit' | 'trash' | 'close' | 'heart' | 'request' | 'shield' | 'public' | 'sports' | 'games' | 'technology' | 'arts' | 'food' | 'other' | 'camera'
+export type DashboardIconKind = 'edit' | 'trash' | 'close' | 'heart' | 'request' | 'shield' | 'public' | 'sports' | 'games' | 'technology' | 'arts' | 'food' | 'other' | 'camera' | 'settings' | 'bell' | 'calendar'
 export default function DashboardIcon({ kind }: { kind: DashboardIconKind }) {
   const paths: Record<DashboardIconKind, string> = {
+    settings:'m9 3 1-2h4l1 2 3 2 2 0 2 4-1 2v3l1 2-2 4-2 0-3 2-1 2h-4l-1-2-3-2-2 0-2-4 1-2v-3L2 9l2-4h2l3-2Zm7 9a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
+    bell:'M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4',
+    calendar:'M4 5h16v16H4V5Zm0 5h16M8 2v6m8-6v6',
     camera:'M8 6 10 3h4l2 3h5v15H3V6h5Zm8 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
     edit:'m4 16-.8 5 5-.8L21 7l-4-4L4 16Zm10-10 4 4',trash:'M3 6h18M8 6V3h8v3M5 6l1 15h12l1-15M10 10v7m4-7v7',close:'m6 6 12 12M6 18 18 6',
     heart:'M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z',request:'M15 21v-2a6 6 0 0 0-12 0v2M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M19 8v8m-4-4h8',shield:'m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6l8-3Z',public:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM3 12h18M12 3c-5 5-5 13 0 18 5-5 5-13 0-18Z',

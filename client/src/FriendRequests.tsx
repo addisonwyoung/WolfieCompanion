@@ -31,7 +31,7 @@ export default function FriendRequests({ incoming, loading, error, busyIds, onRe
       <div className="section-top"><h2 id="friend-requests-heading">Friend requests</h2><button type="button" onClick={() => setOpen(false)} className="dashboard-close" aria-label="Close friend requests"><DashboardIcon kind="close"/></button></div>
       {loading && <p role="status">Loading friend requests…</p>}
       {error && <div role="alert"><p>Unable to load friend requests.</p><button type="button" onClick={onRetry}>Retry friend requests</button></div>}
-      {!loading && !error && !incoming.length && <p className="empty-state">You have no pending friend requests.</p>}
+      {!loading && !error && !incoming.length && <div className="compact-empty"><h3>No pending requests</h3><p>You have no pending friend requests.</p></div>}
       <ul className="friend-request-list">{incoming.map(request => <li className="panel friend-request-card" key={request.request_id}>
         <Avatar name={request.sender_name}/><div className="friend-row-identity"><h3>{request.sender_name}</h3><p className="student-major">{request.sender_major?.trim() || 'Major not added'}</p></div>
         <div className="friend-request-actions"><button type="button" onClick={() => onViewProfile(request.sender_id)}>View profile</button>

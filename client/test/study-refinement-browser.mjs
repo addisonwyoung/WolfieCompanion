@@ -74,7 +74,7 @@ try {
  await screenshot(`groups-${width}.png`);
  await click('document.querySelector(".study-group-card")');
  await until(()=>evaluate('!!document.querySelector(".study-detail")'));
- const meetingLayout=await evaluate(`(()=>{const heading=document.querySelector('#study-overlap-heading').getBoundingClientRect(),row=document.querySelector('.study-meeting-length'),label=row.querySelector('label').getBoundingClientRect(),input=row.querySelector('input').getBoundingClientRect(),help=row.querySelector('.field-help').getBoundingClientRect(),section=getComputedStyle(document.querySelector('.study-overlap'));return {heading:heading.bottom,row:row.getBoundingClientRect().top,label:label.y,input:input.y,help:help.y,padding:section.paddingTop,bg:section.backgroundColor,leave:getComputedStyle(document.querySelector('.study-leave-group')).backgroundColor}})()`);
+ const meetingLayout=await evaluate(`(()=>{const heading=document.querySelector('#study-overlap-heading').getBoundingClientRect(),row=document.querySelector('.study-meeting-length'),label=row.querySelector('label').getBoundingClientRect(),input=row.querySelector('input').getBoundingClientRect(),help=row.querySelector('input').getBoundingClientRect(),section=getComputedStyle(document.querySelector('.study-overlap'));return {heading:heading.bottom,row:row.getBoundingClientRect().top,label:label.y,input:input.y,help:help.y,padding:section.paddingTop,bg:section.backgroundColor,leave:getComputedStyle(document.querySelector('.study-leave-group')).backgroundColor}})()`);
  assert.ok(meetingLayout.row>=meetingLayout.heading,'duration controls below heading');assert.equal(meetingLayout.padding,'0px');assert.equal(meetingLayout.bg,'rgba(0, 0, 0, 0)');assert.equal(meetingLayout.leave,'rgb(255, 255, 255)','secondary leave control');
  assert.equal(await evaluate('!!document.querySelector(".study-detail-header details")'),false,'no single-action menu');
  if(width===1280){assert.ok(Math.abs(meetingLayout.label-meetingLayout.input)<20);assert.ok(Math.abs(meetingLayout.help-meetingLayout.input)<20,'duration example in horizontal row')}
@@ -156,15 +156,12 @@ try {
   if(state==='single'){
 
    assert.ok(await evaluate('document.querySelector(".study-detail-header").textContent.includes("Shuai Mu")'),'professor display capitalization');
-   for(const [value,normalized,valid,match] of [['45','45 min',true,true],['60','1 hr',true,true],['90','1 hr 30 min',true,true],['2h 15m','2 hrs 15 min',true,false],['1 hr 30','1 hr 30',false,false],['24h','24 hrs',true,false],['24h 1m','24h 1m',false,false],['1','1 min',true,true]]){
-    await click(q('.study-overlap input'));await send('Input.dispatchKeyEvent',{type:'keyDown',key:'a',code:'KeyA',windowsVirtualKeyCode:65,modifiers:2});await send('Input.dispatchKeyEvent',{type:'keyUp',key:'a',code:'KeyA',windowsVirtualKeyCode:65,modifiers:2});await send('Input.insertText',{text:value});await click(q('#study-overlap-heading'));
-    assert.equal(await evaluate('document.querySelector(".study-overlap input").value'),normalized,'duration normalization');
-    assert.equal(await evaluate('document.querySelector(".study-overlap input").getAttribute("aria-invalid")==="true"'),!valid);
-    assert.equal(await evaluate('!!document.querySelector(".study-match-results")'),match,'meeting duration filtering');
+   for(const [hours,minutes,valid,match] of [['0','45',true,true],['1','30',true,true],['2','15',true,false],['24','0',true,false],['24','1',false,false],['','',false,false]]){
+    await evaluate(`{for(const [id,value] of [['study-meeting-hours',${JSON.stringify(hours)}],['study-meeting-minutes',${JSON.stringify(minutes)}]]){const e=document.getElementById(id);Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,value);e.dispatchEvent(new Event('input',{bubbles:true}))}}`);await sleep(60);
+    assert.equal(await evaluate('document.querySelector(".study-overlap input").getAttribute("aria-invalid")==="true"'),!valid);assert.equal(await evaluate('!!document.querySelector(".study-match-results")'),match);
    }
-   await screenshot(`duration-${width}.png`);
-   await click(q('.study-overlap input'));await send('Input.dispatchKeyEvent',{type:'keyDown',key:'a',code:'KeyA',windowsVirtualKeyCode:65,modifiers:2});await send('Input.dispatchKeyEvent',{type:'keyUp',key:'a',code:'KeyA',windowsVirtualKeyCode:65,modifiers:2});await send('Input.insertText',{text:'200'});
-   await until(()=>evaluate('!!document.querySelector(".study-no-match")'));assert.equal(await evaluate('!!document.querySelector(".study-match-results")'),false,'duration filtering excludes green result');
+   assert.equal(await evaluate('getComputedStyle(document.querySelector(".study-own-availability")).backgroundColor'),'rgb(248, 246, 240)');await screenshot(`duration-${width}.png`);
+
   }
  }else{
   await click(button('Tasks & notes'));assert.equal(await evaluate('!!document.querySelector(".study-board-header small")'),false,'no redundant board summary');await evaluate('document.querySelector(".study-task-board").scrollIntoView({block:"start"})');

@@ -56,9 +56,9 @@ test('empty invitation search is distinct from failed requests and loading',asyn
  await screen.findByText('No eligible classmates found');expect(screen.getByRole('button',{name:'Send invitations'})).toBeDisabled()
  let reject!:(error:Error)=>void;vi.mocked(api.candidates).mockReturnValueOnce(new Promise((_,no)=>{reject=no}))
  fireEvent.change(screen.getByPlaceholderText('Search eligible classmates by name'),{target:{value:'Nobody'}})
- expect(screen.queryByText('No eligible classmates found')).toBeNull();expect(screen.getByText('Loading classmates...')).toBeVisible()
+ expect(screen.getByText('No eligible classmates found')).toBeVisible();expect(screen.queryByText('Loading classmates...')).toBeNull();await waitFor(()=>expect(api.candidates).toHaveBeenCalledTimes(2))
  await act(async()=>reject(Error('Offline')))
- expect(screen.getByRole('alert')).toHaveTextContent('Classmates are unavailable');expect(screen.queryByText('No eligible classmates found')).toBeNull()
+ expect(screen.getByRole('alert')).toHaveTextContent('Unable to load classmates');expect(screen.queryByText('No eligible classmates found')).toBeNull()
  expect(within(screen.getByRole('region')).queryByRole('checkbox')).toBeNull()
 })
 

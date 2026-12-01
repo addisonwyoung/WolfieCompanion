@@ -364,6 +364,7 @@
 .study-groups-view .study-note-menu .study-colors { gap:6px; }
 /* Status announcements must not intercept note or accordion controls beneath them. */
 .study-groups-view .study-success { pointer-events:none; }
+.study-groups-view .study-match-results .study-overlap-list li { height:auto; min-height:0; padding-block:10px; row-gap:6px; }
 /* Completed rows retain their paper color without active-note decoration. */
 .study-groups-view .study-completed-section .study-note { background:var(--note-bg); border-left:3px solid var(--note-accent); }
 .study-groups-view .study-completed-section .study-note-tools > input[type=checkbox] { accent-color:#737471; }
