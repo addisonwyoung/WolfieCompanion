@@ -32,8 +32,8 @@ const privacyApi: StudentPrivacyApi = { blocks:async()=>{fixture.blockCalls++;if
 const friendApi: FriendApi = { directory:async()=>[{...peer,relationship:'none'}],friends:async()=>[peer],profile:async()=>peer,picture:async()=>{throw Error('No authorized picture')},inbox:async()=>[],relationships:async()=>[],send:async()=>'',sendToStudent:async()=>'',respond:async()=>{},unfriend:async()=>{} }
 const fixture = { welcomeEmpty:false, holdWelcome:new URLSearchParams(location.search).has("holdWelcome"), releaseWelcome:()=>{}, failSave:false, holdSave:false, saves:0, release:()=>{}, blockCalls:0, holdBlocks:false, releaseBlocks:()=>{} }
 Object.assign(window,{dashboardFixture:fixture})
-export const welcomeApi={load:async()=>{if(fixture.holdWelcome)await new Promise<void>(resolve=>{fixture.releaseWelcome=resolve});return fixture.welcomeEmpty?[]:[{id:'welcome-item',title:'Milestone 6',user_course_id:'welcome-course',due_date:campusDate(new Date(Date.now()+86400000)),due_time:'14:00',completed_at:null,type:'assignment',notes:null,location:null}]} } as unknown as AcademicApi
-function Fixture() {
+const welcomeApi={load:async()=>{if(fixture.holdWelcome)await new Promise<void>(resolve=>{fixture.releaseWelcome=resolve});return fixture.welcomeEmpty?[]:[{id:'welcome-item',title:'Milestone 6',user_course_id:'welcome-course',due_date:campusDate(new Date(Date.now()+86400000)),due_time:'14:00',completed_at:null,type:'assignment',notes:null,location:null}]} } as unknown as AcademicApi
+export function Fixture() {
  const [profile,setProfile] = useState<StudentProfile>(()=>JSON.parse(localStorage.getItem('dashboard-profile')??'null')??initial)
  const [enrolled,setEnrolled] = useState(courses),[selected,setSelected] = useState<string|null>('0'),[friend,setFriend] = useState(true),[request,setRequest] = useState(true)
  const privacy = useStudentPrivacy(privacyApi,'self')

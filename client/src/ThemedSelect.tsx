@@ -23,7 +23,7 @@ export default function ThemedSelect(props:Props) {
  const {children,value,defaultValue,onChange,onInvalid,id:providedId,disabled,required,className,...rest}=props
  const generatedId=useId(),id=providedId??`select-${generatedId}`,options=choices(children)
  const initial=useRef(String(defaultValue??options[0]?.value??''))
- const [local,setLocal]=useState(initial.current),[invalid,setInvalid]=useState('')
+ const [local,setLocal]=useState(()=>String(defaultValue??options[0]?.value??'')),[invalid,setInvalid]=useState('')
  const native=useRef<HTMLSelectElement>(null),trigger=useRef<HTMLButtonElement>(null)
  const selected=value===undefined?local:String(value)
  useEffect(()=>{
