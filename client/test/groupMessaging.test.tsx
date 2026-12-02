@@ -1,3 +1,4 @@
+import { chooseOption } from './customCombobox'
 import './academicDialogSupport'
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
@@ -180,7 +181,7 @@ test('creation defaults to All Members and freezes Creator Only across a lost-re
 test('only unrevoked active creator gets settings and failed settings retry preserves nonce and mode',async()=>{
  const f=fixture(),changed=vi.fn();vi.mocked(f.groups.setPermission).mockRejectedValueOnce(Error('Offline'))
  const {rerender}=render(<GroupMembershipControls api={f.groups} group={initial} onChanged={changed} onLeft={vi.fn()}/> )
- fireEvent.change(screen.getByRole('combobox'),{target:{value:'creator_only'}});fireEvent.click(screen.getByText('Save group setting'))
+ await chooseOption(screen.getByRole('combobox',{name:'Who can add members'}),'Creator Only');fireEvent.click(screen.getByText('Save group setting'))
  await screen.findByText('Offline');expect(screen.getByRole('combobox')).toBeDisabled();fireEvent.click(screen.getByText('Retry group change'))
  await waitFor(()=>expect(changed).toHaveBeenCalledOnce());expect(vi.mocked(f.groups.setPermission).mock.calls[0]).toEqual(vi.mocked(f.groups.setPermission).mock.calls[1])
  rerender(<GroupMembershipControls api={f.groups} group={{...initial,can_manage:false}} onChanged={changed} onLeft={vi.fn()}/> )
@@ -212,10 +213,10 @@ test('group settings disclose authorized controls, preserve drafts when closed a
  const panel=screen.getByRole('region',{name:'Group Settings'});expect(panel.id).toBe(toggle.getAttribute('aria-controls'))
  expect(within(panel).getByRole('region',{name:'Group members'})).toHaveTextContent('Ada')
  const permission=within(panel).getByRole('combobox',{name:'Who can add members'})
- fireEvent.change(permission,{target:{value:'creator_only'}})
+ await chooseOption(permission,'Creator Only');expect(permission).toHaveTextContent('Creator Only');expect(within(panel).getByRole('button',{name:'Save group setting'})).toBeEnabled()
  fireEvent.click(within(panel).getByRole('button',{name:'Close group settings'}))
  expect(toggle).toHaveFocus();expect(toggle).toHaveAttribute('aria-expanded','false');expect(panel).not.toBeVisible()
- fireEvent.click(toggle);expect(permission).toHaveValue('creator_only');expect(f.groups.setPermission).not.toHaveBeenCalled()
+ fireEvent.click(toggle);expect(permission).toHaveTextContent('Creator Only');expect(f.groups.setPermission).not.toHaveBeenCalled()
  expect(f.groups.detail).toHaveBeenCalledTimes(detailCalls);expect(f.groups.history).toHaveBeenCalledTimes(historyCalls)
 })
 

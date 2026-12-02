@@ -1,3 +1,5 @@
+import { chooseOption } from './customCombobox'
+import userEvent from '@testing-library/user-event'
 import './academicDialogSupport'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
@@ -12,8 +14,8 @@ test('profile validates, normalizes all fields and retains draft on failure then
  expect(screen.getByRole('alert')).toHaveTextContent('Enter a name');expect(save).not.toHaveBeenCalled()
  fireEvent.change(screen.getByLabelText('Name'),{target:{value:' Ada '}})
  fireEvent.change(screen.getByLabelText('Major (optional)'),{target:{value:' Math '}})
- fireEvent.change(screen.getByLabelText('Year of study (optional)'),{target:{value:'Graduate'}})
- fireEvent.change(screen.getByLabelText('Residence status (optional)'),{target:{value:'commuter'}})
+ await chooseOption(screen.getByRole('combobox',{name:'Year of study (optional)'}),'Graduate')
+ await chooseOption(screen.getByRole('combobox',{name:'Residence status (optional)'}),'Commuter')
  fireEvent.click(screen.getByRole('tab',{name:'Interests'}));fireEvent.change(screen.getByLabelText('Interests (optional)'),{target:{value:'hiking'}})
  fireEvent.click(screen.getByRole('button',{name:'Hiking',exact:true}))
  fireEvent.change(screen.getByLabelText('Interests (optional)'),{target:{value:'music'}})
@@ -76,18 +78,18 @@ test('canonical mutual DM choices and independent group consent retain failed dr
  const {rerender}=render(<Profile profile={{...profile,allow_new_dms:false}} onSave={save}/> )
  expect(normalizeProfile({...profile,allow_new_dms:false}).dm_permission).toBe('eligible_students')
  fireEvent.click(screen.getByRole('button',{name:'Edit profile'}));fireEvent.click(screen.getByRole('tab',{name:'Privacy & messaging'}))
- const preference=()=>screen.getByLabelText('Direct messaging')
- expect(preference()).toHaveValue('eligible_students')
- expect(screen.getAllByRole('option').filter(option=>['eligible_students','friends_only','no_one'].includes((option as HTMLOptionElement).value))).toHaveLength(3)
- fireEvent.change(preference(),{target:{value:'friends_only'}});fireEvent.click(screen.getByRole('button',{name:'Cancel'}));fireEvent.click(screen.getByRole('button',{name:'Discard changes'}))
- fireEvent.click(screen.getByRole('button',{name:'Edit profile'}));fireEvent.click(screen.getByRole('tab',{name:'Privacy & messaging'}));expect(preference()).toHaveValue('eligible_students')
- fireEvent.change(preference(),{target:{value:'no_one'}})
+ const preference=()=>screen.getByRole('combobox',{name:'Direct messaging'})
+ expect(preference()).toHaveTextContent('Eligible students')
+ const user=userEvent.setup();await user.click(preference());expect(screen.getAllByRole('option')).toHaveLength(3);for(const name of ['Eligible students','Friends only','No one'])expect(screen.getByRole('option',{name,exact:true})).toBeVisible();await user.keyboard('{Escape}')
+ await chooseOption(preference(),'Friends only');fireEvent.click(screen.getByRole('button',{name:'Cancel'}));fireEvent.click(screen.getByRole('button',{name:'Discard changes'}))
+ fireEvent.click(screen.getByRole('button',{name:'Edit profile'}));fireEvent.click(screen.getByRole('tab',{name:'Privacy & messaging'}));expect(preference()).toHaveTextContent('Eligible students')
+ await chooseOption(preference(),'No one')
  const consent=()=>screen.getByRole('switch',{name:'Allow group additions'})
  expect(consent()).toBeChecked();fireEvent.click(consent())
- fireEvent.click(screen.getByRole('button',{name:'Save changes',exact:true}));await screen.findByRole('alert');expect(preference()).toHaveValue('no_one');expect(consent()).not.toBeChecked()
+ fireEvent.click(screen.getByRole('button',{name:'Save changes',exact:true}));await screen.findByRole('alert');expect(preference()).toHaveTextContent('No one');expect(consent()).not.toBeChecked()
  fireEvent.click(screen.getByRole('button',{name:'Save changes',exact:true}));await screen.findByRole('button',{name:'Edit profile'})
  const saved=save.mock.calls[1][0];expect(saved).toMatchObject({dm_permission:'no_one',allow_group_additions:false})
- rerender(<Profile profile={saved} onSave={save}/>);fireEvent.click(screen.getByRole('button',{name:'Edit profile'}));fireEvent.click(screen.getByRole('tab',{name:'Privacy & messaging'}));expect(preference()).toHaveValue('no_one');expect(consent()).not.toBeChecked()
+ rerender(<Profile profile={saved} onSave={save}/>);fireEvent.click(screen.getByRole('button',{name:'Edit profile'}));fireEvent.click(screen.getByRole('tab',{name:'Privacy & messaging'}));expect(preference()).toHaveTextContent('No one');expect(consent()).not.toBeChecked()
 })
 
 test('summary uses plain text interests and omits missing optional labels',()=>{

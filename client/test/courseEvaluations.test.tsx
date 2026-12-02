@@ -1,3 +1,4 @@
+import { chooseOption } from './customCombobox'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
 import CourseEvaluations from '../src/CourseEvaluations'
@@ -183,8 +184,8 @@ test('edits a saved review from a past offering without current enrollment', asy
   fireEvent.click(await screen.findByRole('button', { name: 'Edit review' }))
   expect(screen.getByLabelText('Weekly hours')).toHaveValue(8)
   fireEvent.change(screen.getByLabelText('Weekly hours'), { target: { value: '12' } })
-  fireEvent.change(screen.getByLabelText('Difficulty'), { target: { value: '5' } })
-  fireEvent.change(screen.getByLabelText('Class rating'), { target: { value: '2' } })
+  await chooseOption(screen.getByRole('combobox',{name:'Difficulty'}),'5 — Very hard')
+  await chooseOption(screen.getByRole('combobox',{name:'Class rating'}),'2 — Didn’t like it')
   fireEvent.click(screen.getByLabelText('No'))
   fireEvent.change(screen.getByLabelText('Written review'), { target: { value: 'Updated thoughts.' } })
   fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
@@ -300,8 +301,8 @@ test('persists a valid submission and keeps duplicate errors on the selected off
   const view = render(<CourseEvaluations api={reviews} />)
   await screen.findByText('Persisted anonymous review.')
   fireEvent.change(screen.getByLabelText('Weekly hours'), { target: { value: '6.5' } })
-  fireEvent.change(screen.getByLabelText('Difficulty'), { target: { value: '4' } })
-  fireEvent.change(screen.getByLabelText('Class rating'), { target: { value: '4' } })
+  await chooseOption(screen.getByRole('combobox',{name:'Difficulty'}),'4 — Hard')
+  await chooseOption(screen.getByRole('combobox',{name:'Class rating'}),'4 — Really liked it')
   fireEvent.click(screen.getByLabelText('Yes'))
   fireEvent.change(screen.getByLabelText('Written review'), { target: { value: 'Useful workload feedback.' } })
   fireEvent.click(screen.getByRole('button', { name: 'Publish review' }))
@@ -313,8 +314,8 @@ test('persists a valid submission and keeps duplicate errors on the selected off
   render(<CourseEvaluations api={duplicateApi} />)
   await screen.findByText('Persisted anonymous review.')
   fireEvent.change(screen.getByLabelText('Weekly hours'), { target: { value: '6' } })
-  fireEvent.change(screen.getByLabelText('Difficulty'), { target: { value: '2' } })
-  fireEvent.change(screen.getByLabelText('Class rating'), { target: { value: '3' } })
+  await chooseOption(screen.getByRole('combobox',{name:'Difficulty'}),'2 — Easy')
+  await chooseOption(screen.getByRole('combobox',{name:'Class rating'}),'3 — It was okay')
   fireEvent.click(screen.getByLabelText('No'))
   fireEvent.click(screen.getByRole('button', { name: 'Publish review' }))
   await screen.findByText('You have already published a review for this offering.')
@@ -344,8 +345,8 @@ test('retains the review draft when persistence fails', async () => {
   render(<CourseEvaluations api={reviews} />)
   await screen.findByText('Persisted anonymous review.')
   fireEvent.change(screen.getByLabelText('Weekly hours'), { target: { value: '9' } })
-  fireEvent.change(screen.getByLabelText('Difficulty'), { target: { value: '5' } })
-  fireEvent.change(screen.getByLabelText('Class rating'), { target: { value: '5' } })
+  await chooseOption(screen.getByRole('combobox',{name:'Difficulty'}),'5 — Very hard')
+  await chooseOption(screen.getByRole('combobox',{name:'Class rating'}),'5 — Loved it!')
   fireEvent.click(screen.getByLabelText('Yes'))
   fireEvent.change(screen.getByLabelText('Written review'), { target: { value: 'Keep this draft.' } })
   fireEvent.click(screen.getByRole('button', { name: 'Publish review' }))

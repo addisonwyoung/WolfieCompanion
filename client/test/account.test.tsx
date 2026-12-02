@@ -20,12 +20,12 @@ function fake(initial:Session|null=null){
  return {client:{auth} as unknown as SupabaseClient,auth,unsubscribe,emit:(id:string|null,event='SIGNED_IN')=>{current=id?session(id):null;listener(event,current)}}
 }
 function navigateHeader(name: string) {
- const group = name === 'Assignments & Exams' || name === 'Course Evaluations' ? 'Academics' : name === 'Campus Explorer' || name === 'Study Spaces' ? 'Explore' : name === 'Sign out' ? 'Account' : null
+ const group = name === 'Assignments & Exams' || name === 'Course Evaluations' ? 'Academics' : name === 'Campus Map' || name === 'Study Spaces' ? 'Explore' : name === 'Sign out' ? 'Account' : null
  if(group && !screen.queryByRole('button',{name,exact:true}))fireEvent.click(screen.getByRole('button',{name:group,exact:true}))
  fireEvent.click(screen.getByRole('button',{name,exact:true}))
 }
 beforeEach(()=>{mock.items={load:vi.fn().mockResolvedValue([]),save:vi.fn(),complete:vi.fn(),remove:vi.fn()};mock.dm={contact:vi.fn().mockResolvedValue({student_id:'peer',name:'Message Peer',conversation_id:'thread',can_send:true,reason:null}),inbox:vi.fn().mockResolvedValue([{conversation_id:'thread',student_id:'peer',name:'Message Peer',last_message_at:'2026-10-23T20:00:00Z',preview:'Saved private row'}]),history:vi.fn().mockResolvedValue([{id:'saved',conversation_id:'thread',sequence:1,sender_id:'peer',client_message_id:'request',body:'Saved private row',created_at:'2026-10-23T20:00:00Z'}]),send:vi.fn()};mock.api={eligible:vi.fn().mockResolvedValue(true),load:vi.fn().mockResolvedValue({profile:profile(),courses:[],plannerCourses:[]}),saveClasses:vi.fn().mockResolvedValue({courses:[{id:'cse-310',code:'CSE 310',sections:['01']}],plannerCourses:[{id:'cse-310',databaseId:'legacy',code:'CSE 310',sections:['01']}]}),editCourse:vi.fn(),removeCourse:vi.fn(),saveProfile:vi.fn(async p=>({profile:p,cleanupPath:null})),pictureUrl:vi.fn(),removeObject:vi.fn()}})
-test('Campus Explorer opens lazily, preserves filters across navigation and clears on account teardown', async () => {
+test('Campus Map opens lazily, preserves filters across navigation and clears on account teardown', async () => {
   const f = fake(session('a'))
   const order = vi.fn()
   order.mockReturnValueOnce({ order }).mockResolvedValue({ data: [], error: null })
@@ -38,26 +38,26 @@ test('Campus Explorer opens lazily, preserves filters across navigation and clea
   render(<App client={f.client} />)
   await screen.findByText('Student a')
 
-  expect(screen.queryByRole('heading', { name: 'Campus Explorer' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: 'Campus Map' })).not.toBeInTheDocument()
 
-  navigateHeader('Campus Explorer')
-  await screen.findByRole('heading', { name: 'Campus Explorer' }, { timeout: 10000 })
+  navigateHeader('Campus Map')
+  await screen.findByRole('heading', { name: 'Campus Map' }, { timeout: 10000 })
 
-  expect(screen.getByRole('button', { name: 'Campus Explorer', hidden: true })).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.getByRole('button', { name: 'Campus Map', hidden: true })).toHaveAttribute('aria-current', 'page')
 
   const printers = screen.getByRole('checkbox', { name: 'Printers' })
   fireEvent.click(printers)
 
   fireEvent.click(screen.getByRole('button', { name: 'Dashboard' }))
-  expect(screen.queryByRole('heading', { name: 'Campus Explorer' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: 'Campus Map' })).not.toBeInTheDocument()
 
-  navigateHeader('Campus Explorer')
+  navigateHeader('Campus Map')
   expect(screen.getByRole('checkbox', { name: 'Printers' })).not.toBeChecked()
 
   act(() => f.emit(null))
   await screen.findByRole('button', { name: 'Continue with Google' })
 
-  expect(screen.queryByRole('heading', { name: 'Campus Explorer' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: 'Campus Map' })).not.toBeInTheDocument()
 })
 test('Google start failure, cancellation and unsubscribe',async()=>{
  const f=fake();const v=render(<App client={f.client}/>);await screen.findByRole('button',{name:'Continue with Google'})
