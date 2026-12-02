@@ -37,7 +37,7 @@ test('all destinations retain existing URL routing and mark direct pages and dro
   for (const [menu, label, view] of [
     ['', 'Messages', 'messages'], ['', 'Study Buddies', 'study-groups'],
     ['Academics', 'Assignments & Exams', 'academic'], ['Academics', 'Course Evaluations', 'evaluations'],
-    ['Explore', 'Campus Explorer', 'explorer'], ['Explore', 'Study Spaces', 'spaces'], ['', 'Dashboard', 'dashboard'],
+    ['Explore', 'Campus Map', 'explorer'], ['Explore', 'Study Spaces', 'spaces'], ['', 'Dashboard', 'dashboard'],
   ]) {
     if (menu) fireEvent.click(screen.getByRole('button', { name: menu, exact: true }))
     fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${label}`) }))

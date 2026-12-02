@@ -1,3 +1,4 @@
+import { chooseOption } from './customCombobox'
 import './academicDialogSupport'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
@@ -142,7 +143,7 @@ test.each([
  expect(screen.getByText('Creator')).toBeVisible()
  const targetRow=screen.getByText(target===actor?(actor==='self'?'You (you)':'Peer (you)'):'Peer',{selector:'strong'}).closest('.study-member-row')!
  if(actor==='peer')expect(document.querySelector('#study-role-Alpha-self')).toBeNull()
- fireEvent.change(within(targetRow as HTMLElement).getByRole('combobox'),{target:{value:'Researcher'}})
+ await chooseOption(within(targetRow as HTMLElement).getByRole('combobox',{name:'Project role'}),'Researcher')
  expect(api.setMemberRole).toHaveBeenCalledWith('Alpha',target,'Researcher');expect(screen.getByText('Saving role...')).toBeVisible()
  fireEvent.click(screen.getByRole('button',{name:'Availability',exact:true}))
  expect(ownAvailability().getByRole('button',{name:'Save my availability'})).toBeDisabled()

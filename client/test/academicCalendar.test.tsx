@@ -1,3 +1,4 @@
+import { chooseOption } from './customCombobox'
 import './academicDialogSupport'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -47,15 +48,15 @@ test('tabs retain independent status and shared filters/month without additional
  fireEvent.click(screen.getByRole('button',{name:'Actions for Homework'}));expect(screen.getByRole('menu')).toBeInTheDocument()
  const user=userEvent.setup();screen.getByRole('tab',{name:'Agenda'}).focus();await user.keyboard('{ArrowRight}')
  expect(screen.queryByRole('menu')).not.toBeInTheDocument();expect(screen.getByRole('tab',{name:'Calendar'})).toHaveFocus()
- expect(screen.getByLabelText('Calendar completion status')).toHaveValue('all');expect(event('Completed exam')).toBeInTheDocument()
- fireEvent.change(screen.getByLabelText('Filter by course'),{target:{value:courses[0].databaseId}})
- fireEvent.change(screen.getByLabelText('Calendar completion status'),{target:{value:'completed'}})
+ expect(screen.getByRole('combobox',{name:'Calendar completion status'})).toHaveTextContent('All statuses');expect(event('Completed exam')).toBeInTheDocument()
+ await chooseOption(screen.getByRole('combobox',{name:'Filter by course'}),'CSE 310')
+ await chooseOption(screen.getByRole('combobox',{name:'Calendar completion status'}),'Completed')
  fireEvent.click(screen.getByRole('button',{name:'Next month'}));expect(screen.getByRole('heading',{name:'November 2026'})).toBeInTheDocument()
  screen.getByRole('tab',{name:'Calendar'}).focus();await user.keyboard('{Home}')
  expect(screen.getByRole('button',{name:'Pending'})).toHaveAttribute('aria-pressed','true')
- expect(screen.getByLabelText('Filter by course')).toHaveValue(courses[0].databaseId)
+ expect(screen.getByRole('combobox',{name:'Filter by course'})).toHaveTextContent('CSE 310')
  await user.keyboard('{End}')
- expect(screen.getByLabelText('Calendar completion status')).toHaveValue('completed');expect(screen.getByRole('heading',{name:'November 2026'})).toBeInTheDocument()
+ expect(screen.getByRole('combobox',{name:'Calendar completion status'})).toHaveTextContent('Completed');expect(screen.getByRole('heading',{name:'November 2026'})).toBeInTheDocument()
  fireEvent.click(screen.getByRole('button',{name:'Today'}));expect(event('Completed exam')).toBeInTheDocument()
  expect(api.load).toHaveBeenCalledTimes(1);expect(api.save).not.toHaveBeenCalled()
 })
@@ -67,8 +68,8 @@ test('all types, dense entries, status filters and empty months remain reachable
  expect(event('Deadline 0')).toHaveAccessibleName(/2:30 PM/)
  expect(event('Deadline 1')).toHaveAccessibleName(/Completed$/)
  expect(screen.queryByText('Private notes')).not.toBeInTheDocument()
- fireEvent.change(screen.getByLabelText('Calendar completion status'),{target:{value:'pending'}});expect(screen.getAllByRole('button',{name:/^Edit Deadline/})).toHaveLength(11)
- fireEvent.change(screen.getByLabelText('Calendar completion status'),{target:{value:'completed'}});expect(screen.getAllByRole('button',{name:/^Edit Deadline/})).toHaveLength(1)
+ await chooseOption(screen.getByRole('combobox',{name:'Calendar completion status'}),'Pending');expect(screen.getAllByRole('button',{name:/^Edit Deadline/})).toHaveLength(11)
+ await chooseOption(screen.getByRole('combobox',{name:'Calendar completion status'}),'Completed');expect(screen.getAllByRole('button',{name:/^Edit Deadline/})).toHaveLength(1)
  fireEvent.click(screen.getByRole('button',{name:'Next month'}));expect(screen.getByText('No items match this month and filters.')).toBeInTheDocument()
  fireEvent.click(screen.getByRole('button',{name:'Clear filters'}));expect(screen.getByText('No items due this month.')).toBeInTheDocument()
  fireEvent.click(screen.getByRole('button',{name:'Previous month'}));expect(screen.getAllByRole('button',{name:/^Edit Deadline/})).toHaveLength(12)
@@ -105,8 +106,8 @@ test('failed calendar edits retain draft and saved item; dirty discard makes no 
 test('add, completion editing, reopening and agenda deletion synchronize with calendar',async()=>{
  const api=fixture([]);show(api);await calendar()
  expect(screen.getByText('Nothing planned yet. Add your first item.')).toBeInTheDocument()
- fireEvent.change(screen.getByLabelText('Filter by course'),{target:{value:courses[1].databaseId}})
- fireEvent.click(screen.getByRole('button',{name:'Add item'}));expect(within(screen.getByRole('dialog')).getByLabelText('Course')).toHaveValue(courses[1].databaseId)
+ await chooseOption(screen.getByRole('combobox',{name:'Filter by course'}),'AMS 210')
+ fireEvent.click(screen.getByRole('button',{name:'Add item'}));expect(within(screen.getByRole('dialog')).getByRole('combobox',{name:'Course'})).toHaveTextContent('AMS 210')
  fireEvent.change(screen.getByLabelText('Title'),{target:{value:'New quiz'}});fireEvent.change(screen.getByLabelText('Due date'),{target:{value:'2026-10-24'}});fireEvent.click(screen.getByRole('button',{name:'Save item'}));await screen.findByText('Item saved.')
  fireEvent.click(event('New quiz'));fireEvent.click(screen.getByRole('checkbox',{name:'Completed'}));fireEvent.click(screen.getByRole('button',{name:'Save item'}));await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument());expect(event('New quiz')).toHaveAccessibleName(/Completed$/)
  fireEvent.click(event('New quiz'));fireEvent.click(screen.getByRole('checkbox',{name:'Completed'}));fireEvent.click(screen.getByRole('button',{name:'Save item'}));await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument());expect(event('New quiz')).toHaveAccessibleName(/Pending$/)
@@ -128,10 +129,10 @@ test('calendar load failure remains retryable and a successful empty calendar is
 })
 
 test('calendar edit leaving a type or status filter focuses an active calendar control',async()=>{
- show();await calendar();fireEvent.change(screen.getByLabelText('Filter by type'),{target:{value:'assignment'}});fireEvent.click(event())
- fireEvent.change(within(screen.getByRole('dialog')).getByLabelText('Type'),{target:{value:'exam'}});fireEvent.click(screen.getByRole('button',{name:'Save item'}));await screen.findByText('Item saved.')
- expect(screen.getByRole('button',{name:'October 23, 2026, 0 items'})).toHaveFocus();expect(screen.getByLabelText('Filter by type')).toHaveValue('assignment')
- fireEvent.click(screen.getByRole('button',{name:'Clear filters'}));fireEvent.change(screen.getByLabelText('Calendar completion status'),{target:{value:'pending'}});fireEvent.click(event());fireEvent.click(screen.getByRole('checkbox',{name:'Completed'}));fireEvent.click(screen.getByRole('button',{name:'Save item'}));await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument());expect(screen.getByRole('button',{name:'October 23, 2026, 0 items'})).toHaveFocus()
+ show();await calendar();await chooseOption(screen.getByRole('combobox',{name:'Filter by type'}),'Assignment');fireEvent.click(event())
+ await chooseOption(within(screen.getByRole('dialog')).getByRole('combobox',{name:'Type'}),'Exam');fireEvent.click(screen.getByRole('button',{name:'Save item'}));await screen.findByText('Item saved.')
+ expect(screen.getByRole('button',{name:'October 23, 2026, 0 items'})).toHaveFocus();expect(screen.getByRole('combobox',{name:'Filter by type'})).toHaveTextContent('Assignment')
+ fireEvent.click(screen.getByRole('button',{name:'Clear filters'}));await chooseOption(screen.getByRole('combobox',{name:'Calendar completion status'}),'Pending');fireEvent.click(event());fireEvent.click(screen.getByRole('checkbox',{name:'Completed'}));fireEvent.click(screen.getByRole('button',{name:'Save item'}));await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument());expect(screen.getByRole('button',{name:'October 23, 2026, 0 items'})).toHaveFocus()
 })
 
 test('campus midnight updates today without resetting a browsed month',async()=>{

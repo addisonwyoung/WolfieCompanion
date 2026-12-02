@@ -1,4 +1,5 @@
-﻿import './academicDialogSupport'
+import { chooseOption } from './customCombobox'
+import './academicDialogSupport'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
@@ -178,15 +179,15 @@ test('filters, prefill, readable dates and edited-row fallback preserve grouping
   const api = fixture([first, { ...first, id: 'exam', title: 'Midterm', type: 'exam', due_time: '14:05:00', user_course_id: courses[1].databaseId }]); show(api)
   await screen.findByRole('heading', { name: 'Midterm' }); expect(screen.getAllByText('Wednesday, October 21, 2026')).toHaveLength(2)
   expect(screen.getByText(/2:05 PM/)).toHaveTextContent('2:05 PM')
-  fireEvent.change(screen.getByLabelText('Filter by course'), { target: { value: courses[1].databaseId } })
+  await chooseOption(screen.getByRole('combobox',{name:'Filter by course'}),'AMS 210')
   expect(screen.queryByRole('heading', { name: 'Homework' })).not.toBeInTheDocument()
-  fireEvent.click(screen.getByRole('button', { name: 'Add item' })); expect(within(screen.getByRole('dialog')).getByLabelText('Course', { exact: true })).toHaveValue(courses[1].databaseId)
+  fireEvent.click(screen.getByRole('button', { name: 'Add item' })); expect(within(screen.getByRole('dialog')).getByRole('combobox', { name: 'Course', exact: true })).toHaveTextContent('AMS 210')
   escape(); await action('Edit', 'Midterm')
-  fireEvent.change(within(screen.getByRole('dialog')).getByLabelText('Course', { exact: true }), { target: { value: courses[0].databaseId } })
+  await chooseOption(within(screen.getByRole('dialog')).getByRole('combobox', { name: 'Course', exact: true }), 'CSE 310')
   fireEvent.click(screen.getByRole('button', { name: 'Save item' })); await screen.findByText('Item saved.')
   expect(screen.getByRole('button', { name: 'Add item' })).toHaveFocus()
   fireEvent.click(screen.getByRole('button', { name: 'Clear filters' })); expect(screen.getByRole('heading', { name: 'Midterm' })).toBeInTheDocument()
-  fireEvent.change(screen.getByLabelText('Filter by type'), { target: { value: 'quiz' } }); expect(screen.getByText(/No items match/)).toBeInTheDocument()
+  await chooseOption(screen.getByRole('combobox',{name:'Filter by type'}),'Quiz'); expect(screen.getByText(/No items match/)).toBeInTheDocument()
 })
 
 test('missing courses and load failure have distinct recovery paths', async () => {
@@ -224,10 +225,10 @@ test('completion focus chooses a visible checkbox when its original neighbor is 
   vi.mocked(api.complete).mockImplementationOnce(() => new Promise(done => { resolve = done }))
   show(api)
   fireEvent.click(await screen.findByRole('checkbox', { name: 'Mark complete Homework' }))
-  fireEvent.change(screen.getByLabelText('Filter by type'), { target: { value: 'assignment' } })
+  await chooseOption(screen.getByRole('combobox',{name:'Filter by type'}),'Assignment')
   await act(async () => resolve({ ...first, completed_at: '2026-10-22T12:00:00Z' }))
   expect(screen.getByRole('checkbox', { name: 'Mark complete Later assignment' })).toHaveFocus()
-  expect(screen.getByLabelText('Filter by type')).toHaveValue('assignment')
+  expect(screen.getByRole('combobox',{name:'Filter by type'})).toHaveTextContent('Assignment')
 })
 
 test('completion focus is untouched when the activated checkbox stays connected', async () => {

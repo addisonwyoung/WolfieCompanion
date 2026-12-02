@@ -1,3 +1,4 @@
+import { chooseOption } from './customCombobox'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import ScheduleImportPreview from '../src/ScheduleImportPreview'
@@ -69,7 +70,7 @@ test('replacement/layout/clear/close discard stale responses and prevent duplica
     expect(screen.getByRole('button',{name:'Reading schedule…'})).toBeDisabled()
     await waitFor(() => expect(resolve).toBeTypeOf('function'))
     if(action==='replace') choose()
-    if(action==='layout') fireEvent.change(screen.getByLabelText('Screenshot layout'),{target:{value:'weekly-calendar'}})
+    if(action==='layout') await chooseOption(screen.getByRole('combobox',{name:'Screenshot layout'}),'Weekly calendar')
     if(action==='clear') fireEvent.click(screen.getByRole('button',{name:'Clear preview'}))
     if(action==='close') fireEvent.click(screen.getByRole('button',{name:'Close'}))
     resolve(response()); await new Promise(r=>setTimeout(r,0))

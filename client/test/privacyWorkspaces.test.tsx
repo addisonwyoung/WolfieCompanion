@@ -1,3 +1,4 @@
+import { chooseOption } from './customCombobox'
 import './academicDialogSupport'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
@@ -93,7 +94,7 @@ test('Messages banner leave shares available, busy and unconfirmed membership-co
  fireEvent.click(await screen.findByRole('button',{name:/Team/}))
  const leave=await screen.findByRole('button',{name:'Leave this group'});expect(leave).toBeEnabled()
  fireEvent.click(screen.getByRole('button',{name:'Group Settings'}))
- fireEvent.change(screen.getByLabelText('Who can add members'),{target:{value:'creator_only'}})
+ await chooseOption(screen.getByRole('combobox',{name:'Who can add members'}),'Creator Only')
  fireEvent.click(screen.getByRole('button',{name:'Save group setting'}));expect(leave).toBeDisabled()
  await act(async()=>reject(new Error('Lost setting reply')))
  expect(leave).toBeDisabled();fireEvent.click(screen.getByRole('button',{name:'Discard group attempt'}));expect(leave).toBeEnabled()

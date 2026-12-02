@@ -1,3 +1,4 @@
+import { chooseOption } from './customCombobox'
 import './academicDialogSupport'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
@@ -70,7 +71,7 @@ test('creates a draft only after capture and save, validates directions/descript
   change('Directions', 'Ground floor'); change('Description (optional)', 'x'.repeat(2001)); save()
   expect(screen.getByRole('alert')).toHaveTextContent('Description')
   change('Description (optional)', '  ')
-  expect(screen.getByLabelText('Publication')).toHaveValue('draft')
+  expect(screen.getByRole('combobox',{name:'Publication'})).toHaveTextContent('Draft')
   save()
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   expect(api.save).toHaveBeenCalledWith(expect.objectContaining({ latitude: 40.93, longitude: -73.13, description: null, status: 'draft' }), undefined)
@@ -82,7 +83,7 @@ test('creates a draft only after capture and save, validates directions/descript
 
 test('publishes only with provenance and verification, can unpublish, and preserves verification on ordinary edits', async () => {
   const { api } = fixture(); show(api); await manage(); await edit()
-  change('Publication', 'published'); change('Source note', ''); change('Verified at (your local time)', ''); save()
+  await chooseOption(screen.getByRole('combobox',{name:'Publication'}),'Published'); change('Source note', ''); change('Verified at (your local time)', ''); save()
   expect(screen.getByRole('alert')).toHaveTextContent('Publication requires')
   expect(api.save).not.toHaveBeenCalled()
   change('Source URL (HTTPS)', 'javascript:bad'); save()
@@ -92,7 +93,7 @@ test('publishes only with provenance and verification, can unpublish, and preser
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   expect(api.save.mock.calls[0][0]).toMatchObject({ status: 'published', description: null, verified_at: expect.any(String) })
   const verified = api.save.mock.calls[0][0].verified_at
-  await edit(); change('Publication', 'draft'); change('Description (optional)', 'Corrected description'); save()
+  await edit(); await chooseOption(screen.getByRole('combobox',{name:'Publication'}),'Draft'); change('Description (optional)', 'Corrected description'); save()
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   expect(api.save.mock.calls[1]).toEqual([expect.objectContaining({ status: 'draft', verified_at: verified }), { id: item.id, revision: 2 }])
 })
