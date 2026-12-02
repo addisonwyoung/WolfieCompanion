@@ -122,3 +122,58 @@ Before M5, manually verify eligible sign-in, profile/enrollment persistence afte
 | Built site cannot reach API | Development proxy is not bundled. Production hosting must route `/api` to Express and serve the SPA for `/auth/callback`; deployment is not included. |
 
 Keep local env files, tokens, private images, database exports and Google credential JSON out of commits. Gitignore cannot protect arbitrarily named secrets or remove already tracked credentials. See the [audit record](docs/m5-reproducibility.md).
+
+## Architecture Diagram
+<img width="3088" height="2731" alt="Wolfie_Companion_architecture" src="https://github.com/user-attachments/assets/9fdbce0d-59be-405c-8969-bf57a7f40fae" />
+
+## Technology Stack and Reasoning
+
+### Frontend: React + TypeScript + Vite
+
+- React builds the application pages for sign-in, profiles, courses, classmates, friendships, direct and group messages, study groups, reminders, course reviews, recommendations, and campus resources.
+- TypeScript adds type checking, which helps catch mistakes while we work with user, course, and schedule data.
+- Vite runs the client during development and builds it for deployment.
+- The Supabase JavaScript client lets the frontend sign in, read and update permitted data, call database functions, upload avatars, and receive real-time updates.
+- The campus map uses Leaflet/React-Leaflet and MapLibre, with map styles and tiles from MapTiler.
+
+### Backend: Node.js + Express + TypeScript
+
+- Express provides selected `/api` routes for operations that need server-side handling.
+- The API handles course-review publishing and moderation, avatar and authorized peer-picture operations, schedule-image OCR preview/import, and the Stony Brook Libraries occupancy and history proxy.
+- Express keeps private service credentials on the server and checks requests before performing those operations.
+- Most other application data requests go from the frontend directly to Supabase and are protected by database permissions.
+
+### Database: Supabase PostgreSQL
+
+- PostgreSQL stores profiles, course enrollment, friendships, messages, study groups, academic items and reminders, course reviews, and campus locations.
+- Our data has relationships between students, courses, and groups, so a relational database fits the application.
+- Row-level security (RLS), database functions, and RPCs check access for operations made directly through Supabase.
+- Course recommendations use database RPC results and client-side ranking logic.
+
+### Authentication: Supabase Auth + Google OAuth
+
+- Supabase Auth manages Google sign-in and user sessions.
+- Database checks restrict student features to eligible accounts.
+
+### File Storage: Supabase Storage
+
+- Supabase Storage holds private avatar images.
+- The client can access a student's own image, while authorized peer-picture operations go through Express.
+
+### Real-Time Updates: Supabase Realtime
+
+- Supabase Realtime sends database-change updates used by messaging and friendship features.
+- The current application does not use the Socket.IO server from our initial M2 plan.
+
+### Email Reminders: Supabase Cron, Edge Functions, and Brevo
+
+- Academic reminders appear in the application.
+- The repository also includes an optional email path: Supabase Cron invokes an Edge Function, which checks reminders and sends email through Brevo to opted-in recipients.
+- Email delivery needs deployment and provider configuration before it is available. The application does not send native push notifications.
+
+### Other Services
+
+- **OpenAI Moderation API:** checks course-review text through the Express server before publishing.
+- **Google Cloud Vision:** can extract course text from schedule images when configured. Students can enter courses manually without OCR.
+- **Stony Brook Libraries service:** provides occupancy and historical data through the Express proxy, which caches results in memory.
+- **MapTiler:** supplies map styles and tiles; campus location records are stored in Supabase.
