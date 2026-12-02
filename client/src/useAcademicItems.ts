@@ -6,6 +6,7 @@ import { academicItemsChangedEvent } from './academicItems'
 export function useAcademicItems(api: AcademicApi) {
   const [items, setItems] = useState<AcademicItem[]>([])
   const [status, setStatus] = useState<'loading' | 'error' | 'success'>('loading')
+  const [hasLoaded, setHasLoaded] = useState(false)
   const [message, setMessage] = useState('')
   const [actionFailed, setActionFailed] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -15,7 +16,7 @@ export function useAcademicItems(api: AcademicApi) {
   useEffect(() => {
     const run = ++generation.current
     void api.load().then(data => {
-      if (run === generation.current) { setItems(data); setStatus('success') }
+      if (run === generation.current) { setItems(data); setHasLoaded(true); setStatus('success') }
     }, error => {
       if (run === generation.current) { setStatus('error'); setMessage((error as Error).message) }
     })
@@ -45,5 +46,5 @@ export function useAcademicItems(api: AcademicApi) {
       if (run === generation.current) { saving.current = false; setBusy(false) }
     }
   }
-  return { items, status, message, actionFailed, busy, retry, mutate }
+  return { items, hasLoaded, status, message, actionFailed, busy, retry, mutate }
 }

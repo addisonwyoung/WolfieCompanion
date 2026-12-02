@@ -18,7 +18,7 @@ export default function FriendRequests({ incoming, loading, error, busyIds, onRe
   }, [open])
   return <section className="panel friend-requests" aria-label="Friend requests">
     <button className="friend-requests-trigger" type="button" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-expanded={open}>
-      <DashboardIcon kind="request"/><span className="connection-label">Friend requests</span> <span className="friend-request-badge" aria-label={`${incoming.length} pending incoming friend requests`}>{incoming.length}</span><span className="connection-chevron" aria-hidden="true">›</span>
+      <DashboardIcon kind="request"/><span className="connection-label">Friend requests</span> {incoming.length > 0 && <span className="friend-request-badge" aria-label={`${incoming.length} pending incoming friend requests`}>{incoming.length}</span>}<span className="connection-chevron" aria-hidden="true">›</span>
     </button>
     <dialog className="friend-dialog" ref={dialog} aria-labelledby="friend-requests-heading" onCancel={event => { event.preventDefault(); setOpen(false) }} onKeyDown={event => {
       if (event.key !== 'Tab') return

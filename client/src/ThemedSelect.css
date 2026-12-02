@@ -1,0 +1,19 @@
+.themed-select { display:block; position:relative; width:100%; min-width:0; }
+:root body .themed-select .study-course-selector > button { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; min-width:0; min-height:44px; padding:10px 12px; margin:0; border:1px solid var(--color-border-control); border-radius:var(--radius-control); background:white; color:var(--color-text); text-align:left; font:inherit; }
+:root body .themed-select .study-course-first > strong { font:inherit; font-weight:400; }
+:root body .themed-select .study-course-selector > button:hover:not(:disabled) { background:var(--color-hover); }
+:root body .themed-select .study-course-selector > button[aria-expanded=true] { border-color:var(--color-brand); }
+:root body .themed-select .study-course-selector > button:focus-visible { outline:2px solid var(--color-brand); outline-offset:2px; }
+:root body .themed-select .study-course-selector > button[aria-invalid=true] { border-color:var(--color-error); }
+:root body .themed-select .study-course-selector > button:disabled { opacity:.65; cursor:not-allowed; }
+.themed-select .themed-options { z-index:1100; overflow:auto; overscroll-behavior:contain; margin:0; box-shadow:var(--shadow-floating); }
+.themed-options > li { min-height:40px; font-size:14px; }
+.themed-options > li[aria-disabled=true] { opacity:.5; cursor:not-allowed; }
+:root body .themed-native-select { position:absolute!important; width:1px!important; height:1px!important; min-height:0!important; padding:0!important; border:0!important; margin:0!important; overflow:hidden!important; clip-path:inset(50%); opacity:0; pointer-events:none; }
+.themed-select-error { display:block; margin-top:4px; color:var(--color-error); font-size:12px; }
+.academic-filters .themed-select { margin-top:6px; }
+.study-member-role .themed-select { min-width:150px; }
+@media(min-width:600px) {
+ .profile-about-fields .themed-select[data-select-id=year] { grid-column:1; grid-row:6; }
+ .profile-about-fields .themed-select[data-select-id=residence] { grid-column:2; grid-row:6; }
+}

@@ -1,3 +1,4 @@
+import ThemedSelect from './ThemedSelect'
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { campusCategories, normalizeCampusLocation } from './campusLocations'
@@ -64,13 +65,13 @@ export default function CampusLocationEditor({ input, target, dirty, allowed, bu
       <fieldset disabled={busy || !allowed} className="campus-editor-fields">
         <legend>Resource details</legend>
         <label>Name<input data-initial-focus required maxLength={160} value={input.name} onChange={event => onChange({ ...input, name: event.target.value })} /></label>
-        <label>Category<select value={input.category} onChange={event => onChange({ ...input, category: event.target.value as CampusLocationInput['category'] })}>{campusCategories.map(category => <option key={category} value={category}>{categoryLabels[category]}</option>)}</select></label>
+        <label>Category<ThemedSelect aria-label="Category" value={input.category} onChange={event => onChange({ ...input, category: event.target.value as CampusLocationInput['category'] })}>{campusCategories.map(category => <option key={category} value={category}>{categoryLabels[category]}</option>)}</ThemedSelect></label>
         {textFields.map(([field, label, max]) => <label key={field}>{label}{['directions', 'description', 'access_note', 'source_note'].includes(field)
           ? <textarea required={field === 'directions'} maxLength={max} value={input[field] ?? ''} onChange={event => onChange({ ...input, [field]: event.target.value })} />
           : <input type={field === 'source_url' ? 'url' : 'text'} maxLength={max} value={input[field] ?? ''} onChange={event => onChange({ ...input, [field]: event.target.value })} />}</label>)}
         <label>Verified at (your local time)<input type="datetime-local" value={localTime(input.verified_at)} onChange={event => onChange({ ...input, verified_at: event.target.value ? new Date(event.target.value).toISOString() : null })} /></label>
         <button type="button" onClick={() => onChange({ ...input, verified_at: new Date().toISOString() })}>Verify now</button>
-        <label>Publication<select value={input.status} onChange={event => onChange({ ...input, status: event.target.value as CampusLocationInput['status'] })}><option value="draft">Draft</option><option value="published">Published</option></select></label>
+        <label>Publication<ThemedSelect aria-label="Publication" value={input.status} onChange={event => onChange({ ...input, status: event.target.value as CampusLocationInput['status'] })}><option value="draft">Draft</option><option value="published">Published</option></ThemedSelect></label>
         <p>Publish only after manual verification. Publication requires a verification date and a source URL or source note. Description is optional.</p>
       </fieldset>
       {(validation || error) && <p role="alert">{validation || error}</p>}

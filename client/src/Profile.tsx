@@ -1,3 +1,4 @@
+import ThemedSelect from './ThemedSelect'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { useAcademicDialog } from './useAcademicDialog'
@@ -129,8 +130,8 @@ export default function Profile({ profile, onSave, pictureUrl }: { profile: Stud
             <div className="profile-about-fields">
         <label htmlFor="name">Name</label><input id="name" ref={nameInput} data-initial-focus maxLength={100} value={draft.name} onChange={e => setDraft({ ...draft, name: e.target.value })} aria-describedby="profile-error" />
         <label htmlFor="major">Major (optional)</label><input id="major" aria-describedby="profile-error" maxLength={120} value={draft.major ?? ''} onChange={e => setDraft({ ...draft, major: e.target.value })} />
-        <label htmlFor="year">Year of study (optional)</label><select id="year" aria-describedby="profile-error" value={draft.year ?? ''} onChange={e => setDraft({ ...draft, year: e.target.value || null })}><option value="">Not set</option>{years.map(value => <option key={value}>{value}</option>)}</select>
-        <label htmlFor="residence">Residence status (optional)</label><select id="residence" aria-describedby="profile-error" value={draft.residence_status ?? ''} onChange={e => setDraft({ ...draft, residence_status: (e.target.value || null) as StudentProfile['residence_status'] })}><option value="">Not set</option><option value="commuter">Commuter</option><option value="dormer">Dormer</option></select>
+        <label htmlFor="year">Year of study (optional)</label><ThemedSelect aria-label="Year of study (optional)" id="year" aria-describedby="profile-error" value={draft.year ?? ''} onChange={e => setDraft({ ...draft, year: e.target.value || null })}><option value="">Not set</option>{years.map(value => <option key={value}>{value}</option>)}</ThemedSelect>
+        <label htmlFor="residence">Residence status (optional)</label><ThemedSelect aria-label="Residence status (optional)" id="residence" aria-describedby="profile-error" value={draft.residence_status ?? ''} onChange={e => setDraft({ ...draft, residence_status: (e.target.value || null) as StudentProfile['residence_status'] })}><option value="">Not set</option><option value="commuter">Commuter</option><option value="dormer">Dormer</option></ThemedSelect>
 
             </div>
           </div>
@@ -165,9 +166,9 @@ export default function Profile({ profile, onSave, pictureUrl }: { profile: Stud
         <ProfileToggle label="Private Mode" checked={draft.is_private === true} disabled={typeof draft.is_private !== 'boolean'} onChange={checked => setDraft({ ...draft, is_private: checked })} describedBy="private-mode-help" />
         <details className="profile-disclosure"><summary>How Private Mode affects discovery</summary><p id="private-mode-help" className="field-help">Private Mode hides you from general student search and non-friend classmate discovery. Existing friends and authorized group members may still see your identity. It does not remove friendships, group memberships, past messages or academic features. You can switch back to Public at any time.</p></details>
         <h3 className="profile-privacy-section">Messaging preferences</h3><label htmlFor="dm-permission">Direct messaging</label>
-        <select id="dm-permission" value={draft.dm_permission ?? 'eligible_students'} aria-describedby="dm-permission-help" onChange={event => setDraft({ ...draft, dm_permission: event.target.value as DmPermission })}>
+        <ThemedSelect aria-label="Direct messaging" id="dm-permission" value={draft.dm_permission ?? 'eligible_students'} aria-describedby="dm-permission-help" onChange={event => setDraft({ ...draft, dm_permission: event.target.value as DmPermission })}>
           <option value="eligible_students">Eligible students</option><option value="friends_only">Friends only</option><option value="no_one">No one</option>
-        </select>
+        </ThemedSelect>
         <details className="profile-disclosure"><summary>Who can exchange direct messages</summary><p id="dm-permission-help" className="field-help">Both students must permit a DM exchange, including in existing conversations. Eligible students includes authorized classmates, friends, pending-request contacts and established conversations. Friends only requires an accepted friendship. No one prevents sending and receiving new DMs; saved messages remain readable. Blocking overrides these choices.</p></details>
         <ProfileToggle label="Allow group additions" checked={draft.allow_group_additions !== false} onChange={checked => setDraft({ ...draft, allow_group_additions: checked })} describedBy="group-additions-help" />
         <details className="profile-disclosure"><summary>Group additions and existing conversations</summary><p id="group-additions-help" className="field-help">Group additions are enabled independently by default. Turning them off prevents future additions without removing existing membership. DM choices do not restrict existing group participation. Previous DM opt-outs now apply to existing DMs too; review both settings.</p></details>
