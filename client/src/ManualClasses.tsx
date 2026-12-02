@@ -1,3 +1,4 @@
+import DashboardIcon from './DashboardIcon'
 import { useExpandedScroll } from './useExpandedScroll'
 import { useRef, useState } from 'react'
 import { validateRows } from './account'
@@ -11,8 +12,9 @@ export default function ManualClasses({ onSave, catalog }: { onSave: (rows: Clas
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const saving = useRef(false)
+  const trigger = useRef<HTMLButtonElement>(null)
   return <div className="manual-classes">
-    <button className="primary" aria-expanded={open} aria-controls="manual-classes" onClick={() => setOpen(!open)} disabled={busy}><span aria-hidden="true">+ </span>Add course</button>
+    <button ref={trigger} className="primary" aria-expanded={open} aria-controls="manual-classes" onClick={() => setOpen(!open)} disabled={busy}><span aria-hidden="true">+ </span>Add course</button>
     {open && <form ref={expandedPanel} id="manual-classes" onSubmit={async e => {
       e.preventDefault(); if (saving.current) return
       if (!validateRows(rows)) { setMessage('Enter a valid course code, section, professor first name, and professor last name for every class. Save 1 to 100 rows.'); return }
@@ -21,6 +23,7 @@ export default function ManualClasses({ onSave, catalog }: { onSave: (rows: Clas
       catch (error) { setMessage(error instanceof Error ? error.message : 'Unable to save classes. Please retry.') }
       finally { saving.current = false; setBusy(false) }
     }}>
+      <button type="button" className="dashboard-close manual-course-close" aria-label="Close Add course" disabled={busy} onClick={()=>{setOpen(false);trigger.current?.focus()}}><DashboardIcon kind="close"/></button>
       <p className="field-help">Enter your current classes and sections, then choose a listed professor or submit another name for verification. </p>
       {catalog.status === 'error' && <div role="alert"><p>The approved professor list is unavailable. Apply the professor-verification migration, then retry.</p><button type="button" onClick={catalog.retry}>Retry professor list</button></div>}
       <fieldset disabled={busy}><legend>Add your classes</legend>

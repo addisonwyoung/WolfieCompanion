@@ -153,8 +153,6 @@
 .academic-items .academic-today { --planner-frame:#E4EBD9; --planner-frame-ink:#8C9D77; }
 .academic-items .academic-completed { --planner-frame:#E3EBF5; --planner-frame-ink:#8DA6C0; }
 .academic-items .academic-group-heading { position:relative; overflow:hidden; min-height:30px; margin-bottom:12px; padding:0 4px; }
-.academic-items .academic-group-heading::after { content:''; position:absolute; right:-8px; top:-42px; width:210px; height:100px; pointer-events:none; border:1px solid #FFFFFFCC; border-radius:50%; transform:rotate(-12deg); box-shadow:0 10px 0 -9px #FFFFFFCC,0 28px 0 -2px #FFFFFF44; }
-.academic-items .academic-group-heading::before { content:''; position:absolute; right:36px; top:-22px; width:100px; height:72px; pointer-events:none; background:var(--planner-frame-ink); opacity:.1; border-radius:50%; }
 .academic-items .academic-group-count { background:#FFFFFFB8; color:var(--color-text-secondary); }
 .academic-items .academic-list { border-color:#FFFFFFB8; box-shadow:0 2px 6px #40312B04; }
 .academic-items .academic-calendar { padding:22px; border:1px solid #D8D3E2; border-radius:18px; background:linear-gradient(140deg,#EEE9F3,#F5F0F3 50%,#F7F4ED); }

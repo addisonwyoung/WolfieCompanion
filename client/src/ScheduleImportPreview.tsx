@@ -1,3 +1,4 @@
+import ThemedSelect from './ThemedSelect'
 import { useExpandedScroll } from './useExpandedScroll'
 import { validateRows } from './account'
 import { useEffect, useRef, useState } from 'react'
@@ -82,7 +83,7 @@ export default function ScheduleImportPreview({ onAddClasses, catalog, client = 
       <p className="muted">Upload a SOLAR class list or weekly calendar. Extracting sends the image to Google to read it. Review the results, then explicitly save them to Your courses. Extraction and edits alone do not save classes. The screenshot is not saved.</p>
       <div className="import-inputs">
         <label>Schedule image<input ref={input} type="file" accept="image/png,image/jpeg" onChange={event => select(event.target.files?.[0])} /></label>
-        <label>Screenshot layout<select value={layout} onChange={event => { invalidate(); setLayout(event.target.value) }}><option value="class-list">SOLAR class list</option><option value="weekly-calendar">Weekly calendar</option></select></label>
+        <label>Screenshot layout<ThemedSelect aria-label="Screenshot layout" value={layout} onChange={event => { invalidate(); setLayout(event.target.value) }}><option value="class-list">SOLAR class list</option><option value="weekly-calendar">Weekly calendar</option></ThemedSelect></label>
       </div>
       {url && <img key={url} className="schedule-image" src={url} alt="Selected schedule screenshot" onLoad={() => setReady(true)} onError={() => { clear(); setMessage('This image could not be opened. Choose a readable PNG or JPEG.') }} />}
       <div className="import-actions"><button disabled={!file || !ready || busy || saving} onClick={extract}>{busy ? 'Reading schedule…' : 'Extract classes'}</button><button onClick={() => clear()}>Clear preview</button></div>

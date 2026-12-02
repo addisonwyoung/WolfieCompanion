@@ -8,7 +8,7 @@ import NotificationBell from './NotificationBell'
 type Menu = 'academics' | 'explore' | 'profile' | 'notifications'
 type Destination = { view: AppView; label: string }
 const academics: Destination[] = [{ view: 'academic', label: 'Assignments & Exams' }, { view: 'evaluations', label: 'Course Evaluations' }]
-const explore: Destination[] = [{ view: 'explorer', label: 'Campus Explorer' }, { view: 'spaces', label: 'Study Spaces' }]
+const explore: Destination[] = [{ view: 'explorer', label: 'Campus Map' }, { view: 'spaces', label: 'Study Spaces' }]
 
 export function NavigationHeader({ children }: { children?: ReactNode }) {
   return <header className="site-header"><div className="header-inner"><a href="#main" className="brand"><span>Wolfie <strong>Companion</strong></span></a>{children}</div></header>

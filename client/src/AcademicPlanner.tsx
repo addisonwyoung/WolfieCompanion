@@ -1,3 +1,4 @@
+import ThemedSelect from './ThemedSelect'
 import { useEffect, useLayoutEffect, useId, useRef, useState } from 'react'
 import type { SavedCourse } from './account'
 import { compareItems, itemGroup, itemTypes } from './academicItems'
@@ -132,9 +133,9 @@ export default function AcademicPlanner({ api, courses, onAddCourses, active = t
       buttons?.[next].focus()
     }}>{tab === 'agenda' ? <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><path d="M9 6h12M9 12h12M9 18h12M3 6h1M3 12h1M3 18h1"/></svg> : <DashboardIcon kind="calendar" />}{tab === 'agenda' ? 'Agenda' : 'Calendar'}</button>)}</div>
     {!courses.length ? <div className="panel empty-state"><p>Add a saved course before planning academic items.</p><button onClick={onAddCourses}>Add courses</button></div> : <div className="academic-filters">
-      <label>Course<select aria-label="Filter by course" value={courseFilter} onChange={event => setCourse(event.target.value)}><option value="">All courses</option>{verifiedCourses.map(saved => <option key={saved.databaseId} value={saved.databaseId}>{saved.code}</option>)}</select></label>
-      <label>Type<select aria-label="Filter by type" value={type} onChange={event => setType(event.target.value)}><option value="">All types</option>{itemTypes.map(itemType => <option key={itemType} value={itemType}>{itemType[0].toUpperCase() + itemType.slice(1)}</option>)}</select></label>
-      {view === 'calendar' ? <label>Status<select aria-label="Calendar completion status" value={calendarStatus} onChange={event => setCalendarStatus(event.target.value)}><option value="all">All statuses</option><option value="pending">Pending</option><option value="completed">Completed</option></select></label> : <div className="academic-status-filter" aria-label="Completion status"><button aria-pressed={!completed} onClick={() => setCompleted(false)}>Pending</button><button aria-pressed={completed} onClick={() => setCompleted(true)}>Completed</button></div>}
+      <label>Course<ThemedSelect aria-label="Filter by course" value={courseFilter} onChange={event => setCourse(event.target.value)}><option value="">All courses</option>{verifiedCourses.map(saved => <option key={saved.databaseId} value={saved.databaseId}>{saved.code}</option>)}</ThemedSelect></label>
+      <label>Type<ThemedSelect aria-label="Filter by type" value={type} onChange={event => setType(event.target.value)}><option value="">All types</option>{itemTypes.map(itemType => <option key={itemType} value={itemType}>{itemType[0].toUpperCase() + itemType.slice(1)}</option>)}</ThemedSelect></label>
+      {view === 'calendar' ? <label>Status<ThemedSelect aria-label="Calendar completion status" value={calendarStatus} onChange={event => setCalendarStatus(event.target.value)}><option value="all">All statuses</option><option value="pending">Pending</option><option value="completed">Completed</option></ThemedSelect></label> : <div className="academic-status-filter" aria-label="Completion status"><button aria-pressed={!completed} onClick={() => setCompleted(false)}>Pending</button><button aria-pressed={completed} onClick={() => setCompleted(true)}>Completed</button></div>}
     </div>}
     {!modal && state.message && <p role={state.status === 'error' || state.actionFailed ? 'alert' : 'status'} className="academic-feedback">{state.message}</p>}
     {!modal && state.busy && <p role="status">Saving changes…</p>}

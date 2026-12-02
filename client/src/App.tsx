@@ -134,7 +134,7 @@ function AccountWorkspace({ client, navigationHost }: { client: SupabaseClient; 
       {view === 'spaces' && <CrowdMeter />}{view === 'study-groups' && <StudyGroups key={account.userId} privacyApi={privacyApi} userId={account.userId!} courses={account.courses} classmatesApi={discover} api={groupsApi} onGoToCourses={() => navigate('dashboard')} />}{view === 'evaluations' && <CourseEvaluations api={reviews} />}
       {(explorerOpened || view === 'explorer') && (
         <div hidden={view !== 'explorer'}>
-          <Suspense fallback={<p role="status">Loading Campus Explorer…</p>}>
+          <Suspense fallback={<p role="status">Loading Campus Map…</p>}>
             <CampusExplorer
               api={campus}
               userId={account.userId!}

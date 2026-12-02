@@ -40,7 +40,7 @@
 .dashboard-connections .friend-requests-trigger,.dashboard-connections .blocked-students > summary { display:flex; align-items:center; gap:8px; width:100%; min-height:48px; padding:10px 0; text-align:left; border:0; background:transparent; color:var(--color-text); font-size:13px; font-weight:400; }
 .dashboard-connections .friend-requests-trigger:hover,.dashboard-connections .blocked-students > summary:hover { background:var(--color-hover); }
 .dashboard-connections .connection-label,.dashboard-connections .blocked-students h2 { flex:1; font-size:13px; font-weight:400; letter-spacing:0; }
-.dashboard-connections .friend-list-count,.dashboard-connections .friend-request-badge { padding:0; margin:0; background:transparent; border:0; font-size:13px; color:var(--color-text-secondary); font-weight:400; }
+.dashboard-connections .friend-list-count { padding:0; margin:0; background:transparent; border:0; font-size:13px; color:var(--color-text-secondary); font-weight:400; }
 .dashboard-connections .connection-chevron { color:var(--color-text-secondary); margin-left:auto; font-size:20px; }
 .dashboard-connections [aria-label=Friends] > button > svg { color:var(--color-brand); }
 .dashboard-connections [aria-label="Friend requests"] > button > svg { color:#527BA4; }
@@ -183,3 +183,44 @@
  .profile-editor-dialog .profile-toggle { font-size:12px; gap:8px; }.profile-editor-dialog .profile-toggle-control { margin-left:auto; }
  .dashboard-people .course-list-switcher { gap:16px; }.dashboard-people .course-list-switcher button { font-size:14px; }
 }
+
+/* Welcome banner. */
+.dashboard-welcome { position:relative; isolation:isolate; overflow:hidden; margin:24px 0; padding:18px 30px; border:0; border-radius:20px; background:linear-gradient(110deg,#F8ECEF,#EFD7DF); }
+.dashboard-welcome-art { position:absolute; inset:0 0 0 auto; width:48%; height:100%; z-index:-1; pointer-events:none; }
+.dashboard-welcome-content { width:min(100%,520px); }
+.dashboard-welcome h1 { font-size:clamp(28px,3vw,38px); margin:0 0 14px; }
+.dashboard-coursework-summary { overflow-wrap:anywhere; }
+.dashboard-briefing-top { margin:0 0 8px; font-size:12px; line-height:1.5; color:var(--color-text-secondary); }
+.dashboard-briefing-top > span:first-child { font-weight:600; }
+.dashboard-next-item { display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 8px; }
+.dashboard-welcome .dashboard-deadline-link { font-size:18px; font-weight:600; color:var(--color-text); }
+.dashboard-next-course { color:var(--color-text-secondary); font-size:13px; }
+.dashboard-next-course::before { content:'·'; margin-right:8px; }
+.dashboard-next-deadline { font-size:13px; color:var(--color-text-secondary); line-height:1.5; margin-top:6px; }
+.dashboard-caught-up { font-size:18px; margin:0; }
+.dashboard-welcome .dashboard-coursework-link { color:var(--color-brand); margin-top:6px; }
+/* Reserve the normal summary's flow while its request settles. */
+.dashboard-coursework-summary:has(> .dashboard-summary-footprint) { display:grid; }
+.dashboard-loading-message,.dashboard-summary-footprint { grid-area:1 / 1; }
+.dashboard-summary-footprint { visibility:hidden; pointer-events:none; }
+.manual-classes > form { position:relative; }
+.manual-course-close { position:absolute; top:6px; right:6px; }
+.manual-classes > form > .field-help { padding-right:34px; }
+
+/* Keep the Git desktop layout untouched; protect the sidebar only when narrow. */
+@media(max-width:1000px) {
+ .dashboard .profile-column { display:grid; grid-template-columns:minmax(0,1fr); }
+ .dashboard .recommendation-list { grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); }
+ .dashboard-connections .connection-label { min-width:0; overflow-wrap:anywhere; }
+}
+@media(min-width:721px) and (max-width:1000px) {
+ .dashboard { grid-template-columns:260px minmax(0,1fr); gap:20px; }
+}
+@media(max-width:720px) {
+ .dashboard { grid-template-columns:minmax(0,1fr); }
+ .dashboard .course-browser .course-controls { grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr)); }
+ .dashboard-welcome { padding:14px 22px; margin:18px 0; }
+ .dashboard-welcome-art { width:65%; opacity:.6; }
+}
+
+.dashboard-connections .friend-request-badge { display:inline-grid; place-items:center; box-sizing:border-box; min-width:22px; height:22px; padding:0 5px; margin:0; border:0; border-radius:999px; background:#A82032; color:#fff; font-size:12px; font-weight:600; line-height:1; }
