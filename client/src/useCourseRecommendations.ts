@@ -3,7 +3,7 @@ import type { CourseRecommendation, RecommendationApi } from './courseRecommenda
 
 export type RecommendationState = { status: 'idle' | 'loading' | 'success' | 'error'; candidates: CourseRecommendation[] }
 
-export function useCourseRecommendations(api: RecommendationApi, userId: string | null, courseCode: string | null, section: string | null, professorFirstName: string | null = null, professorLastName: string | null = null) {
+export function useCourseRecommendations(api: RecommendationApi, userId: string | null, courseCode: string | null, section: string | null, professorFirstName: string | null = null, professorLastName: string | null = null, refreshVersion = 0) {
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
     const refresh = () => setAttempt(value => value + 1)
@@ -22,7 +22,7 @@ export function useCourseRecommendations(api: RecommendationApi, userId: string 
       if (!controller.signal.aborted) setResult({ key, api, state: { status: 'error', candidates: [] } })
     })
     return () => controller.abort()
-  }, [api, key, courseCode, section, professorFirstName, professorLastName])
+  }, [api, key, courseCode, section, professorFirstName, professorLastName, refreshVersion])
 
   if (!key) return { status: 'idle' as const, candidates: [] as CourseRecommendation[], retry: () => setAttempt(value => value + 1) }
   const state = result?.key === key && result.api === api ? result.state : { status: 'loading' as const, candidates: [] }

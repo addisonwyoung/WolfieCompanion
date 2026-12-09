@@ -5,7 +5,7 @@ import { Avatar } from './Profile'
 import type { DiscoverableStudent, FriendApi, FriendRelationship, FriendStudent } from './friendshipApi'
 import type { LoadState } from './useFriendships'
 
-export default function Friends({ friends, busyIds, onRetry, onViewProfile, onUnfriend, api, onOpenRequests, relationshipById = new Map() }: {
+export default function Friends({ friends, busyIds, onRetry, onViewProfile, onUnfriend, api, onOpenRequests, relationshipById = new Map(), refreshVersion = 0, onRequestSent }: {
   friends: LoadState<FriendStudent>
   busyIds: Set<string>
   onRetry: () => void
@@ -13,12 +13,19 @@ export default function Friends({ friends, busyIds, onRetry, onViewProfile, onUn
   onUnfriend: (id: string) => void
   api: FriendApi
   onOpenRequests: () => void
+  refreshVersion?: number
+  onRequestSent?: (student: string, requestId: string) => void
   relationshipById?: Map<string, FriendRelationship>
 }) {
   const [open, setOpen] = useState(false)
   const [adding, setAdding] = useState(false)
   const [search, setSearch] = useState('')
   const [directory, setDirectory] = useState<{ status: 'idle' | 'loading' | 'success' | 'error'; data: DiscoverableStudent[] }>({ status: 'idle', data: [] })
+  const [directoryAttempt, setDirectoryAttempt] = useState(0)
+  const directoryCache = useRef<{ api: FriendApi; version: number; attempt: number } | null>(null)
+  const directoryController = useRef<AbortController | null>(null)
+  const active = useRef(false)
+  useEffect(() => { active.current = true; return () => { active.current = false } }, [])
   const [sendingIds, setSendingIds] = useState<Set<string>>(new Set())
   const [sendError, setSendError] = useState('')
   const dialog = useRef<HTMLDialogElement>(null)
@@ -37,18 +44,36 @@ export default function Friends({ friends, busyIds, onRetry, onViewProfile, onUn
   function closeFriends() { setOpen(false); setAdding(false); setSearch(''); setSendError('') }
   function openAddFriend() {
     setAdding(true); setSearch(''); setSendError('')
-    if (directory.status === 'success') return
-    setDirectory({ status: 'loading', data: [] })
-    const controller = new AbortController()
-    void api.directory(controller.signal).then(data => setDirectory({ status: 'success', data }), () => setDirectory({ status: 'error', data: [] }))
   }
+  useEffect(() => {
+    if (!adding) return
+    if (directoryCache.current?.api === api && directoryCache.current.version === refreshVersion && directoryCache.current.attempt === directoryAttempt) return
+    const sameApi = directoryCache.current?.api === api
+    setDirectory(previous => ({ status: sameApi && previous.status === 'success' ? 'success' : 'loading', data: sameApi ? previous.data : [] }))
+    const controller = new AbortController()
+    directoryController.current = controller
+    void api.directory(controller.signal).then(data => {
+      if (controller.signal.aborted) return
+      directoryCache.current = { api, version: refreshVersion, attempt: directoryAttempt }
+      setDirectory({ status: 'success', data })
+    }, () => {
+      if (controller.signal.aborted) return
+      directoryCache.current = null
+      setDirectory({ status: 'error', data: [] })
+    })
+    return () => controller.abort()
+  }, [adding, api, refreshVersion, directoryAttempt])
   async function sendRequest(student: DiscoverableStudent) {
     if (student.relationship === 'outgoing_pending' || student.relationship === 'incoming_pending' || sendingIds.has(student.student_id)) return
     setSendError(''); setSendingIds(previous => new Set(previous).add(student.student_id))
     try {
-      await api.sendToStudent(student.student_id)
+      const requestId = await api.sendToStudent(student.student_id)
+      if (!active.current) return
+      directoryController.current?.abort()
       setDirectory(previous => ({ ...previous, data: previous.data.map(row => row.student_id === student.student_id ? { ...row, relationship: 'outgoing_pending' } : row) }))
+      onRequestSent?.(student.student_id, requestId)
     } catch (error) {
+      if (!active.current) return
       setSendError(error instanceof Error ? error.message : 'Friend request could not be sent. Please retry.')
     } finally {
       setSendingIds(previous => { const next = new Set(previous); next.delete(student.student_id); return next })
@@ -77,7 +102,7 @@ export default function Friends({ friends, busyIds, onRetry, onViewProfile, onUn
         <label className="friend-search-label" htmlFor="add-friend-search">Search students</label>
         <input id="add-friend-search" type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Type a student's name" />
         {directory.status === 'loading' && <p role="status">Loading students…</p>}
-        {directory.status === 'error' && <div role="alert"><p>Unable to load students.</p><button type="button" onClick={() => { setDirectory({ status: 'idle', data: [] }); openAddFriend() }}>Retry</button></div>}
+        {directory.status === 'error' && <div role="alert"><p>Unable to load students.</p><button type="button" onClick={() => setDirectoryAttempt(value => value + 1)}>Retry</button></div>}
         {sendError && <p role="alert">{sendError}</p>}
         {directory.status === 'success' && (displayedDirectory.length ? <ul className="friend-request-list">{displayedDirectory.map(student => <li className="panel friend-request-card friend-directory-card" key={student.student_id}>
           <div><h3>{student.name}</h3><p className="student-major">{student.major?.trim() || 'Major not added'}</p></div>

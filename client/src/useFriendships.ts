@@ -7,6 +7,7 @@ type Owner = { key: string; api: FriendApi } | null
 const empty = <T,>(): LoadState<T> => ({ status: 'idle', data: [] })
 export function useFriendships(api: FriendApi, client: SupabaseClient, userId: string | null, course: string | null, section: string | null, professorFirstName: string | null = null, professorLastName: string | null = null) {
   const [attempt, setAttempt] = useState(0)
+  const [refreshVersion, setRefreshVersion] = useState(0)
   const [privacyEpoch, setPrivacyEpoch] = useState(0)
   const [inbox, setInbox] = useState<LoadState<FriendRequest>>(empty())
   const [relationships, setRelationships] = useState<LoadState<FriendRelationship>>(empty())
@@ -66,7 +67,9 @@ export function useFriendships(api: FriendApi, client: SupabaseClient, userId: s
   useEffect(() => {
     if (!userId) return
     const refreshOnFocus = () => refresh()
-    const invalidate = () => setPrivacyEpoch(value => value + 1)
+    const invalidate = () => { confirmedRevision.current++; setPrivacyEpoch(value => value + 1); setRefreshVersion(value => value + 1) }
+    // Friendship events refresh the current scope; privacy changes must clear it.
+    const refreshRelationships = () => { confirmedRevision.current++; setRefreshVersion(value => value + 1); refresh() }
     window.addEventListener('focus', refreshOnFocus)
     window.addEventListener('student-communication-settings-changed', invalidate)
     if (typeof client.channel !== 'function') return () => { window.removeEventListener('focus', refreshOnFocus); window.removeEventListener('student-communication-settings-changed', invalidate) }
@@ -75,13 +78,13 @@ export function useFriendships(api: FriendApi, client: SupabaseClient, userId: s
         if ([payload.new, payload.old].some(value => {
           const row = value as Record<string, unknown> | null
           return row?.sender_id === userId || row?.recipient_id === userId
-        })) invalidate()
+        })) refreshRelationships()
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'friendships' }, payload => {
         if ([payload.new, payload.old].some(value => {
           const row = value as Record<string, unknown> | null
           return row?.user_id === userId || row?.friend_id === userId
-        })) invalidate()
+        })) refreshRelationships()
       }).subscribe()
     return () => { window.removeEventListener('focus', refreshOnFocus); window.removeEventListener('student-communication-settings-changed', invalidate); void client.removeChannel(channel) }
   }, [client, userId, refresh])
@@ -90,7 +93,7 @@ export function useFriendships(api: FriendApi, client: SupabaseClient, userId: s
     const actor = userId
     if (!actor || (busyOwner === actor && busyIds.has(id))) return
     setActionError(''); setActionOwner(actor); setBusyOwner(actor); setRetryAction(null); setBusyIds(previous => busyOwner === actor ? new Set(previous).add(id) : new Set([id]))
-    try { await operation(); if (currentUserRef.current !== actor) return; confirmedRevision.current++; confirmed?.(); setRetryAction(null); refresh() }
+    try { await operation(); if (currentUserRef.current !== actor) return; confirmedRevision.current++; confirmed?.(); setRetryAction(null); setRefreshVersion(value => value + 1); refresh() }
     catch (error) { if (currentUserRef.current !== actor) return; setActionError(error instanceof Error ? error.message : 'Friend action failed. Please retry.'); setRetryAction(() => () => { void act(id, operation, confirmed) }) }
     finally { if (currentUserRef.current === actor) setBusyIds(previous => { const next = new Set(previous); next.delete(id); return next }) }
   }
@@ -112,7 +115,13 @@ export function useFriendships(api: FriendApi, client: SupabaseClient, userId: s
       setRelationships(previous => ({ ...previous, data: previous.data.map(row => row.student_id === student ? { ...row, relationship: 'none', request_id: null } : row) }))
     })
   }
+  function requestSent(student: string, requestId: string) {
+    confirmedRevision.current++
+    setRelationships(previous => ({ ...previous, data: previous.data.map(row => row.student_id === student ? { ...row, relationship: 'outgoing_pending', request_id: requestId } : row) }))
+    setRefreshVersion(value => value + 1)
+    refresh()
+  }
   const visibleBusyIds = busyOwner === userId ? busyIds : new Set<string>()
   const visibleActionError = actionOwner === userId ? actionError : ''
-  return { inbox: visibleInbox, relationships: visibleRelationships, friends: visibleFriends, incomingCount, relationshipById, busyIds: visibleBusyIds, actionError: visibleActionError, clearError: () => setActionError(''), retryAction: actionOwner === userId ? retryAction : null, send, respond, unfriend, retry: refresh }
+  return { inbox: visibleInbox, relationships: visibleRelationships, friends: visibleFriends, incomingCount, relationshipById, busyIds: visibleBusyIds, actionError: visibleActionError, clearError: () => setActionError(''), retryAction: actionOwner === userId ? retryAction : null, send, respond, unfriend, requestSent, refreshVersion, retry: refresh }
 }

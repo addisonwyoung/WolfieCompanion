@@ -98,14 +98,14 @@ test('an unrelated friend mutation does not replace loaded lists with global loa
  await act(async()=>f.send.resolve('new-request'));expect(result.current.busyIds.size).toBe(0);expect(result.current.friends.status).toBe('success');await complete(f,1)
 })
 
-test('realtime relationship deletion invalidates snapshots even when its new record is empty',async()=>{
+test('realtime relationship deletion refreshes quietly and rejects stale reads even when its new record is empty',async()=>{
  const callbacks:((payload:{new:Record<string,unknown>;old:Record<string,unknown>})=>void)[]=[]
  const channel={on:vi.fn((_event:string,_filter:unknown,callback:typeof callbacks[number])=>{callbacks.push(callback);return channel}),subscribe:vi.fn()}
  const realtime={channel:vi.fn(()=>channel),removeChannel:vi.fn()} as unknown as SupabaseClient
  const f=friendsFixture(),{result}=renderHook(()=>useFriendships(f.api,realtime,'self','CSE 416','01','Shuai','Mu'));await complete(f,0)
  act(()=>window.dispatchEvent(new Event('focus')));act(()=>callbacks[1]({new:{},old:{user_id:'self',friend_id:'peer'}}))
- expect(result.current.friends.data).toEqual([]);expect(result.current.relationshipById.size).toBe(0)
- await complete(f,1);expect(result.current.friends.data).toEqual([]);await complete(f,2,true);expect(result.current.friends).toEqual({status:'success',data:[]})
+ expect(result.current.friends).toEqual({status:'success',data:[friend]});expect(result.current.relationshipById.size).toBe(1)
+ await complete(f,1);expect(result.current.friends.data).toEqual([friend]);await complete(f,2,true);expect(result.current.friends).toEqual({status:'success',data:[]})
 })
 
 test('a pre-mutation refresh cannot overwrite a confirmed friend request in the same render batch',async()=>{
