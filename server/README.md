@@ -1,4 +1,69 @@
-# Wolfie API
+# Wolfie Companion API
+
+Node.js, Express, and TypeScript provide the operations that require server-side validation, private credentials, or external services. Most application data access goes directly from the client to Supabase under RLS and restricted RPCs; this server is not a general CRUD layer. See the [current architecture](../README.md#deployment-and-architecture).
+
+## API surface
+
+| Route | Responsibility |
+| --- | --- |
+| `GET /api/health` | Provider-independent health status. |
+| `GET /api/libraries`, `GET /api/libraries/:id/history` | Anonymous aggregate university occupancy and history. |
+| `POST /api/avatar` | Authenticated own-avatar validation and upload. |
+| `/api/classmate-picture`, `/api/friend-picture`, `/api/group-picture` | Authenticated, authorized peer-picture resolution. |
+| `/api/course-reviews` | Authenticated review publishing with enrollment checks and external moderation. |
+| `POST /api/schedule-preview` | Opt-in schedule OCR; local and authenticated hosted modes are described below. |
+
+`src/app.ts` assembles routes and accepts injected OCR/occupancy services for tests. `src/index.ts` loads environment configuration and starts the listener. Vercel forwards the deployed client's `/api` requests to Render; local Vite forwards them to port 3000.
+
+## Development and configuration
+
+Use Node.js 22.13+ in the 22.x line or Node.js 24+, with npm. From `server/`, run `npm ci`, then `npm run dev`. Copy [`.env.example`](.env.example) to `.env` only if it does not exist. Express loads `.env` from its working directory through dotenv; shell values take precedence. Restart after environment edits. Vite separately loads `client/.env.local`.
+
+| Setting | Requirement |
+| --- | --- |
+| `PORT` | Defaults to 3000; coordinate changes with frontend routing. |
+| `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` | Caller validation/API operations; must match the client project. Not required for health or library reads. |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server-only; peer pictures, review publishing, and hosted OCR quota reservation. |
+| `OPENAI_API_KEY` | Server-only review moderation; unavailable moderation prevents publishing. |
+| `COURSE_REVIEW_HARD_BLOCK_TERMS` | Optional comma/newline-separated moderation terms. |
+| `ENABLE_SCHEDULE_PREVIEW`, `ENABLE_AUTHENTICATED_SCHEDULE_PREVIEW`, `SCHEDULE_PREVIEW_ORIGIN`, `NODE_ENV` | Select local/hosted OCR mode and exact accepted origin; see below. |
+| `GOOGLE_APPLICATION_CREDENTIALS` | Optional path to a private Google credential file; local user ADC is another option. |
+
+Keep service keys, provider keys, credential JSON, tokens, and private image/OCR output out of Git and browser variables. Google OAuth credentials belong in Supabase Auth; they do not configure Vision. For provisioning, see the [configuration assessment](../docs/m5-reproducibility.md) and [account setup](../docs/supabase-accounts.md). The dated assessment predates the hosted OCR mode and deployed API routing documented here.
+
+## Render hosting constraints
+
+The API uses Render's Free web-service tier. [Render documents](https://render.com/docs/free#spinning-down-on-idle) that an idle service spins down after 15 minutes without inbound traffic and takes about a minute to wake on the next request. Initial `/api` requests forwarded from Vercel can therefore be delayed or fail during startup. This affects Express-backed features, including library occupancy; direct browser-to-Supabase requests and MapTiler resources have separate loading paths.
+
+The library frontend allows 90 seconds per live/history request, with delayed-loading guidance and manual retry on failure. There are no background keep-alives. This mitigates startup delays without guaranteeing availability; the [hosted verification record](../docs/library-occupancy-readiness.md#cold-start-resilience-observed-versus-tested) distinguishes observed latency from a controlled cold-start test.
+
+Render's Free tier has an ephemeral filesystem, no persistent disk, and usage limits that can suspend service. Application records and avatars live in Supabase PostgreSQL/Storage rather than local Render files. Library live/history caches are process-local memory: restarts clear them, and subsequent requests fetch upstream data again. See [Render's hosting limits](https://render.com/docs/free) for current platform constraints.
+
+## Database access and Prisma
+
+Active database access uses `@supabase/supabase-js`, table operations, and database RPCs. Most calls originate in the authenticated browser and are enforced by database policies/functions. Express also uses the Supabase SDK for selected authorized operations, including peer-picture resolution, moderated review publishing, and hosted OCR quota reservation. Application schema and authorization changes live in `supabase/migrations/`.
+
+The [account design decisions](../openspec/changes/add-supabase-accounts-and-enrollments/design.md#decisions) explain the move away from the planned Prisma layer: proxying every operation through Express would duplicate Supabase's authorization layer, and the implementation chose versioned Supabase SQL migrations rather than adopting an unconfigured ORM. Prisma did not become the application's active database access layer.
+
+Prisma-related files and dependencies are intentionally retained for potential future architectural changes. They remain a tooling scaffold, separate from current application data access; the build still generates Prisma Client as described below.
+
+## Commands and Prisma tooling
+
+Run from `server/`:
+
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Start the watched TypeScript API; default port 3000. |
+| `npm test` | Isolated API/service tests with injected providers and synthetic fixtures. |
+| `npm run build` | Generate Prisma Client, then compile TypeScript. |
+| `node --import tsx --test test/libraryOccupancy.test.ts` | Focused occupancy tests without calling SBU. |
+| `npm run ocr:schedule -- --image /absolute/path/solar.png --layout class-list` | Explicit paid-provider OCR experiment when configured. |
+
+There is no server lint or start script. CI runs the server build/tests, client lint/build, and Deno checks/tests for the optional reminder-email Edge Function. Mocked checks do not verify deployed OAuth, database policies, provider access, or credentials. SQL fixtures under `supabase/tests/` are for disposable isolated PostgreSQL only; never run their bootstrap on hosted/shared Supabase.
+
+Prisma remains a scaffold with no application models. Express routes do not import `src/lib/prisma.ts`, and normal API startup/build needs no database connection. The build generates the ignored client at `src/generated/prisma`, matching that module's import.
+
+Separate Prisma tooling defaults to `.env` and `DATABASE_URL`. Set `PRISMA_ENV_FILE=.env.supabase` in the invoking shell before a Prisma command to select that existing file and `DIRECT_URL`; placing the selector only inside that file cannot select it. Shell values take precedence. Express does not use this selector. Application schema changes are maintained in `supabase/migrations/`, not Prisma migrations. Review full migration filenames and prerequisites: duplicate version prefixes mean automated full-chain replay is not established.
 
 ## Library occupancy
 
@@ -73,35 +138,22 @@ Focused verification: from `server/`, run
 tests alongside existing backend checks. Tests inject fetch/time and do not call
 SBU. `npm run build` performs the existing Prisma generation and TypeScript build.
 
-## Existing service setup
+## Retired student reporting
 
-For current M5 installation, environment loading, service requirements and limitations, start with the [root setup guide](../README.md). The API includes authenticated avatar, peer-picture and review routes plus anonymous university library occupancy reads. Historical OCR examples use a team project ID; use your own authorized project instead. Current enrollment persistence is described in the client/root guides; the older browser-preview section's session-only behavior is historical.
-
-Preserve an existing `server/.env`; for a fresh clone, copy `server/.env.example` to `server/.env` and configure it as described in the root guide. Run `npm ci` then `npm run dev` from `server/`. The entry point imports `dotenv/config`, loading `.env` from that working directory; exported shell values take precedence. Vite separately loads `client/.env.local`. Restart the server after environment edits. Default port: 3000 (`PORT` overrides it).
-Student-submitted crowd reporting is retired. Existing report files remain untouched and unused. Startup does not read or write report JSON, require a writable report directory, or consume the former report-path setting.
-
-Prisma tooling separately loads `PRISMA_ENV_FILE` or `.env` by default. Only `PRISMA_ENV_FILE=.env.supabase` selects `DIRECT_URL`; otherwise it uses `DATABASE_URL`. Set the selector in the invoking shell before running Prisma from `server/`, not only inside the file it is intended to select. Preserve any existing `.env.supabase`; Express does not load it or use this selector. No database command or connection is needed for normal API startup. Shell values take precedence over both dotenv loaders.
-
-- GET /api/health: provider-independent health status.
-- GET /api/libraries: five university-provided live readings.
-- GET /api/libraries/:id/history: independent historical hourly occupancy.
-
-The former GET /api/locations, GET /api/locations/:id and POST /api/locations/:id/reports routes are removed and return 404 for ordinary requests. They expose no legacy data and accept no reports. Supabase campus_locations and its study_spot category belong to Campus Explorer and are unchanged.
-
-`npm test` runs isolated API, occupancy, report-retirement and OCR tests; `npm run build` generates Prisma Client before compiling the server. The `prisma-client` generator writes to `src/generated/prisma` (relative to `prisma/schema.prisma`), matching the import in `src/lib/prisma.ts`. Generated files stay gitignored. The current checked-in schema is a scaffold without models; the installed Prisma 7 CLI supports generating that client without adding database models. Generation does not connect to a database and works without local env files or database credentials; runtime Prisma access still requires its configured connection URL. CI uses the same build command after `npm ci`. Existing saved report files are historical data; leave them in place.
+The former `GET /api/locations`, `GET /api/locations/:id`, and `POST /api/locations/:id/reports` routes return 404 for ordinary requests. Startup does not read/write report JSON, require report storage, or consume the former report-path setting. Existing report files remain unused and untouched. Supabase `campus_locations` and its `study_spot` category belong to Campus Explorer and are separate.
 
 ## Schedule OCR experiment: cloud setup
 
-This developer-only experiment uses Google Vision document OCR, independently of Firebase/Supabase. Link project billing and enable Vision. Local client libraries use Application Default Credentials (ADC); `gcloud init`/CLI login alone does not configure ADC.
+The standalone CLI uses Google Vision document OCR. Its credentials are separate from Supabase Google sign-in; the browser import route below reuses the OCR parser/provider. Link project billing and enable Vision. Local client libraries use Application Default Credentials (ADC); `gcloud init`/CLI login alone does not configure ADC.
 
 ```sh
 gcloud init
-gcloud services enable vision.googleapis.com --project=wolfie-companion
+gcloud services enable vision.googleapis.com --project=YOUR_PROJECT_ID
 gcloud auth application-default login
-gcloud auth application-default set-quota-project wolfie-companion
+gcloud auth application-default set-quota-project YOUR_PROJECT_ID
 ```
 
-Use your own project ID if different. The caller needs API use permissions (Service Usage Consumer when required). Leave `GOOGLE_APPLICATION_CREDENTIALS` unset when using local user ADC, since it overrides credential discovery. Never commit credentials. Each valid invocation sends image bytes directly to Google with one document-OCR request, a 30-second provider deadline, and no automatic retries. No storage bucket is needed.
+Replace YOUR_PROJECT_ID with your authorized Google project ID. The caller needs API use permissions (Service Usage Consumer when required). Leave `GOOGLE_APPLICATION_CREDENTIALS` unset when using local user ADC, since it overrides credential discovery. Never commit credentials. Each valid invocation sends image bytes directly to Google with one document-OCR request, a 30-second provider deadline, and no automatic retries. No storage bucket is needed.
 
 Official references: [setup](https://docs.cloud.google.com/vision/docs/setup), [authentication](https://docs.cloud.google.com/vision/docs/authentication), [document OCR](https://docs.cloud.google.com/vision/docs/ocr).
 
@@ -130,13 +182,13 @@ node --import tsx src/ocr/cli.ts --image /absolute/path/solar.png --layout class
 
 Only local PNG/JPEG files up to 10 MiB are supported; signatures are checked before cloud access. A corrupt file with a valid signature can still be rejected by Google. Missing/bad flags and unreadable files fail before any OCR request. The command exits nonzero on failures, prints actionable errors to stderr, and never turns a provider failure into a successful empty result.
 
-It prints raw OCR text plus draft classes/evidence to your terminal. Screenshots may contain personal data: crop/anonymize them and keep raw output out of commits. Images and results are not automatically persisted, but shell redirection intentionally saves output. No HTTP endpoint, dashboard edits, or enrollment changes are included.
+It prints raw OCR text plus draft classes/evidence to your terminal. Screenshots may contain personal data: crop/anonymize them and keep raw output out of commits. Images and results are not automatically persisted, but shell redirection intentionally saves output. The CLI itself does not call the HTTP endpoint or change enrollments.
 
 If authentication fails, repeat ADC login; check an overriding `GOOGLE_APPLICATION_CREDENTIALS` path. For access denied, verify billing, API enablement, permissions, and quota project. For quota/timeouts, retry manually later. Default `npm test` uses synthetic fixtures and injected providers, requiring no credentials or paid API calls.
 
 ### Evaluation
 
-Six synthetic PNG screenshots, expected codes/metadata, and the live-evaluation checklist are in `test/fixtures/schedule-ocr/`. See [EVALUATION.md](test/fixtures/schedule-ocr/EVALUATION.md) for per-layout precision/recall, duplicate and correction reporting. Current live verification is blocked by Google project billing; offline tests do not establish real-world OCR accuracy.
+Six synthetic PNG screenshots, expected codes/metadata, and the live-evaluation checklist are in `test/fixtures/schedule-ocr/`. See [EVALUATION.md](test/fixtures/schedule-ocr/EVALUATION.md) for per-layout precision/recall, duplicate and correction reporting. The recorded experiment evaluation reported a billing blocker; that historical result does not establish current deployment status or real-world OCR accuracy.
 
 Attached section labels such as `CSE 310-01` now yield section `01`, preserving leading zeros. A bare Lecture line followed by `8:00 AM` is not a section. Conflicting attached/explicit labels are flagged for review. Common location tokens BLDG/ROOM/RM are excluded as departments; other syntactic false positives can remain, so this is still unverified extraction rather than catalog matching.
 
@@ -171,7 +223,7 @@ reading uploads. The frontend attaches its current signed-in session automatical
    Keep the existing `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and
    `SUPABASE_SERVICE_ROLE_KEY` values. The service key is used only on the backend
    to reserve quota. No new frontend environment variables are needed.
-5. Commit/push the application changes and deploy both Render and Vercel. The
+5. Deploy the configured backend and frontend through the normal release workflow. The
    existing Vercel `/api` rewrite forwards the upload and Authorization header.
 6. Sign into the production site with an eligible student account. In Your courses,
    choose Import schedule, select a PNG/JPEG and layout, and Extract classes. Review
@@ -198,7 +250,7 @@ References: [Render secret files](https://render.com/docs/configure-environment-
 
 ## Browser schedule preview (local development)
 
-Start the API from `server`:
+Set `ENABLE_SCHEDULE_PREVIEW=1` in `server/.env`, keep `NODE_ENV` non-production and `ENABLE_AUTHENTICATED_SCHEDULE_PREVIEW=0` for this local mode, and configure ADC as above. Start the API from `server`:
 
 ```sh
 npm run dev
@@ -210,7 +262,7 @@ Start the UI from `client` in a second terminal:
 npm run dev -- --host localhost --port 5173 --strictPort
 ```
 
-Open `http://localhost:5173`, then Import schedule beside Your courses. Choose a PNG/JPEG up to 10 MiB, select its layout, and click Extract classes. Review/edit course and section rows, add/remove classes, or Clear/Close. Click Add to Your courses after reviewing to update the dashboard for this session only; reload restores sample courses. Nothing is saved to a database. Google ADC/billing/API setup is still required for real extraction; each explicit extraction uses an OCR unit.
+Open `http://localhost:5173`, then Import schedule beside Your courses. Choose a PNG/JPEG up to 10 MiB, select its layout, and click Extract classes. Review/edit course and section rows, add/remove classes, or Clear/Close. Confirm the reviewed courses and professors to save through the signed-in Supabase enrollment workflow; saved courses restore after reload/login. Extraction alone does not save enrollments or verify official registration. Google ADC/billing/API setup is still required for real extraction; each explicit extraction uses an OCR unit.
 
 POST `/api/schedule-preview?layout=class-list|weekly-calendar` accepts raw image bytes with matching PNG/JPEG content type, `X-Schedule-Preview: 1`, and Origin `http://localhost:5173`. The Vite proxy forwards it to the API. `SCHEDULE_PREVIEW_ORIGIN` can specify another exact HTTP localhost/127.0.0.1 origin if using a different Vite port. Local opt-in binds the server to 127.0.0.1 and is always disabled in production. It rejects unrelated origins/headers and allows one active extraction at a time. Hosted access requires the separate authenticated opt-in described above.
 

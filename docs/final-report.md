@@ -37,7 +37,8 @@ Lastly, our application does not check whether a student is actually enrolled in
 Throughout the implementation process of our application, we used Codex with OpenSpec to help develop the platform in a structured way. Rather than directly prompting AI to generate code, OpenSpec allows us to first define the requirements and describe the changes we want to make for each feature and then it will draft the specifications, design, and implementation tasks. After carefully reviewing the proposal and making any further changes to ensure that it follows what we want implemented, we apply those changes by having Codex implement the feature. This allows us to have control over the design choices and functionality of each feature as well as direct the development of the project in a way that aligns with the project’s goals. 
 
 
-
+## Retrospective and Future Outlook
+Throughout the development of Wolfie Companion, our team gained valuable experience in collaborative software engineering. Along the way we encountered challenges that required us to reconsider design decisions, prioritize features, and adapt our approach. In the future we would focus on gathering feedback from Stony Brook students, refining the user experience, and strengthening reliability and security. As we remain at Stony Brook for the remainder of our undergraduate career we would like to discuss the possibility of developing Wolfie Companion further with any interested faculty and staff that may be interested. Even if Wolfie Companion remains at the scope of a student based project, we have no doubt that it would serve the current users well. Thank you for a great semester.
 
 
  
