@@ -9,7 +9,7 @@ export type DiscoverableStudent = FriendStudent & { relationship: FriendRelation
 export interface FriendApi {
   inbox(signal: AbortSignal): Promise<FriendRequest[]>
   relationships(course: string, section: string, professorFirstName: string, professorLastName: string, signal: AbortSignal): Promise<FriendRelationship[]>
-  friends(courses: string[], signal: AbortSignal): Promise<FriendStudent[]>
+  friends(signal: AbortSignal): Promise<FriendStudent[]>
   directory(signal: AbortSignal): Promise<DiscoverableStudent[]>
   profile(student: string, signal: AbortSignal): Promise<FriendStudent | null>
   send(course: string, section: string, professorFirstName: string, professorLastName: string, student: string): Promise<string>
@@ -54,13 +54,10 @@ export function friendApi(client: SupabaseClient): FriendApi {
       if (error) throw new Error('Unable to load friend statuses. Please retry.')
       return rows(data, parseRelationship)
     },
-    async friends(courses, signal) {
-      const results = await Promise.all(courses.map(async course => {
-        const { data, error } = await client.rpc('friends_in_course', { p_course_code: course }).abortSignal(signal)
-        if (error) throw new Error('Unable to load your friends. Please retry.')
-        return rows(data, parseFriend)
-      }))
-      return [...new Map(results.flat().map(friend => [friend.student_id, friend])).values()]
+    async friends(signal) {
+      const { data, error } = await client.rpc('friend_list').abortSignal(signal)
+      if (error) throw new Error('Unable to load your friends. Please retry.')
+      return rows(data, parseFriend)
     },
     async directory(signal) {
       const { data, error } = await client.rpc('friend_directory').abortSignal(signal)

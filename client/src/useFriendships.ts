@@ -5,7 +5,7 @@ import type { FriendApi, FriendRelationship, FriendRequest, FriendStudent } from
 export type LoadState<T> = { status: 'idle' | 'loading' | 'success' | 'error'; data: T[] }
 type Owner = { key: string; api: FriendApi } | null
 const empty = <T,>(): LoadState<T> => ({ status: 'idle', data: [] })
-export function useFriendships(api: FriendApi, client: SupabaseClient, userId: string | null, course: string | null, section: string | null, friendCourses: string[] = [], professorFirstName: string | null = null, professorLastName: string | null = null) {
+export function useFriendships(api: FriendApi, client: SupabaseClient, userId: string | null, course: string | null, section: string | null, professorFirstName: string | null = null, professorLastName: string | null = null) {
   const [attempt, setAttempt] = useState(0)
   const [privacyEpoch, setPrivacyEpoch] = useState(0)
   const [inbox, setInbox] = useState<LoadState<FriendRequest>>(empty())
@@ -28,8 +28,7 @@ export function useFriendships(api: FriendApi, client: SupabaseClient, userId: s
   const refresh = useCallback(() => setAttempt(value => value + 1), [])
   const inboxKey = userId ? JSON.stringify([userId, privacyEpoch]) : ''
   const peopleKey = userId && course && section && professorFirstName && professorLastName ? `${userId}:${course}:${section}:${professorFirstName.toLowerCase()}:${professorLastName.toLowerCase()}:${privacyEpoch}` : ''
-  const normalizedFriendCoursesKey = JSON.stringify([...new Set(friendCourses)].sort())
-  const friendsKey = userId ? JSON.stringify([userId, normalizedFriendCoursesKey, privacyEpoch]) : ''
+  const friendsKey = userId ? JSON.stringify([userId, privacyEpoch]) : ''
   const visibleInbox = inboxOwner?.key === inboxKey && inboxOwner.api === api ? inbox : userId ? { status: 'loading' as const, data: [] } : empty<FriendRequest>()
   const visibleRelationships = peopleOwner?.key === peopleKey && peopleOwner.api === api ? relationships : peopleKey ? { status: 'loading' as const, data: [] } : empty<FriendRelationship>()
   const visibleFriends = friendsOwner?.key === friendsKey && friendsOwner.api === api ? friends : userId ? { status: 'loading' as const, data: [] } : empty<FriendStudent>()
@@ -57,13 +56,13 @@ export function useFriendships(api: FriendApi, client: SupabaseClient, userId: s
     const sameOwner = friendsOwnerRef.current?.key === friendsKey && friendsOwnerRef.current.api === api
     friendsOwnerRef.current = { key: friendsKey, api }
     setFriends(previous => ({ status: sameOwner && previous.status === 'success' ? 'success' : 'loading', data: sameOwner ? previous.data : [] }))
-    void api.friends(JSON.parse(normalizedFriendCoursesKey) as string[], controller.signal).then(data => {
+    void api.friends(controller.signal).then(data => {
       if (!controller.signal.aborted && revision === confirmedRevision.current) { setFriends({ status: 'success', data }); setFriendsOwner({ key: friendsKey, api }) }
     }, () => {
       if (!controller.signal.aborted && revision === confirmedRevision.current) { setFriends({ status: 'error', data: [] }); setFriendsOwner({ key: friendsKey, api }) }
     })
     return () => controller.abort()
-  }, [api, userId, friendsKey, normalizedFriendCoursesKey, attempt])
+  }, [api, userId, friendsKey, attempt])
   useEffect(() => {
     if (!userId) return
     const refreshOnFocus = () => refresh()

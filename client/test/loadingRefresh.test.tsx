@@ -65,35 +65,35 @@ const relationship:FriendRelationship={student_id:'peer',relationship:'outgoing_
 async function complete(f:ReturnType<typeof friendsFixture>,n:number,empty=false) { await act(async()=>{f.inbox[n].resolve(empty?[]:[request]);f.friends[n].resolve(empty?[]:[friend]);f.relationships[n].resolve(empty?[]:[relationship])}) }
 
 test.each([false,true])('friends, requests, relationships keep successful focus snapshots, including empty=%s',async empty=>{
- const f=friendsFixture(),{result}=renderHook(()=>useFriendships(f.api,client,'self','CSE 416','01',['CSE 416'],'Shuai','Mu'))
+ const f=friendsFixture(),{result}=renderHook(()=>useFriendships(f.api,client,'self','CSE 416','01','Shuai','Mu'))
  expect(result.current.friends.status).toBe('loading');expect(result.current.inbox.status).toBe('loading');await complete(f,0,empty)
  act(()=>window.dispatchEvent(new Event('focus')));await waitFor(()=>expect(f.inbox).toHaveLength(2))
  expect(result.current.friends).toEqual({status:'success',data:empty?[]:[friend]});expect(result.current.inbox).toEqual({status:'success',data:empty?[]:[request]});expect(result.current.relationships).toEqual({status:'success',data:empty?[]:[relationship]});await complete(f,1,empty)
 })
 
 test('friend refresh failure is visible and removes unconfirmed snapshots',async()=>{
- const f=friendsFixture(),{result}=renderHook(()=>useFriendships(f.api,client,'self','CSE 416','01',['CSE 416'],'Shuai','Mu'));await complete(f,0)
+ const f=friendsFixture(),{result}=renderHook(()=>useFriendships(f.api,client,'self','CSE 416','01','Shuai','Mu'));await complete(f,0)
  act(()=>window.dispatchEvent(new Event('focus')));await act(async()=>{f.inbox[1].reject(Error('Denied'));f.friends[1].reject(Error('Denied'));f.relationships[1].reject(Error('Denied'))})
  expect(result.current.friends).toEqual({status:'error',data:[]});expect(result.current.inbox).toEqual({status:'error',data:[]});expect(result.current.relationshipById.size).toBe(0)
  act(()=>result.current.retry());expect(result.current.friends.status).toBe('loading');await complete(f,2);expect(result.current.friends.status).toBe('success')
 })
 
 test('privacy invalidation hides old friends immediately, and stale focus requests cannot overwrite it',async()=>{
- const f=friendsFixture(),{result}=renderHook(()=>useFriendships(f.api,client,'self','CSE 416','01',['CSE 416'],'Shuai','Mu'));await complete(f,0)
+ const f=friendsFixture(),{result}=renderHook(()=>useFriendships(f.api,client,'self','CSE 416','01','Shuai','Mu'));await complete(f,0)
  act(()=>window.dispatchEvent(new Event('focus')));act(()=>window.dispatchEvent(new Event(privacyChangedEvent)))
  expect(result.current.friends).toEqual({status:'loading',data:[]});expect(result.current.inbox.data).toEqual([]);expect(result.current.relationshipById.size).toBe(0)
  await complete(f,1);expect(result.current.friends.data).toEqual([]);await complete(f,2,true);expect(result.current.friends).toEqual({status:'success',data:[]})
 })
 
 test('rapid course changes, account changes, and API replacement never display incompatible snapshots',async()=>{
- const f=friendsFixture(),g=friendsFixture();const {result,rerender}=renderHook(({actor,course,api})=>useFriendships(api,client,actor,course,'01',[course],'Shuai','Mu'),{initialProps:{actor:'self',course:'CSE 416',api:f.api}});await complete(f,0)
- rerender({actor:'self',course:'CSE 310',api:f.api});expect(result.current.friends.data).toEqual([]);expect(result.current.relationshipById.size).toBe(0)
- rerender({actor:'other',course:'CSE 416',api:f.api});expect(result.current.inbox.data).toEqual([]);await complete(f,1);expect(result.current.friends.data).toEqual([])
- rerender({actor:'other',course:'CSE 416',api:g.api});await complete(f,2);expect(result.current.friends.data).toEqual([]);await complete(g,0,true);expect(result.current.friends.status).toBe('success')
+ const f=friendsFixture(),g=friendsFixture();const {result,rerender}=renderHook(({actor,course,api})=>useFriendships(api,client,actor,course,'01','Shuai','Mu'),{initialProps:{actor:'self',course:'CSE 416',api:f.api}});await complete(f,0)
+ rerender({actor:'self',course:'CSE 310',api:f.api});expect(result.current.friends.data).toEqual([friend]);expect(result.current.relationshipById.size).toBe(0)
+ rerender({actor:'other',course:'CSE 416',api:f.api});expect(result.current.inbox.data).toEqual([]);await act(async()=>{f.inbox[1].resolve([request]);f.relationships[1].resolve([relationship])});expect(result.current.friends.data).toEqual([])
+ rerender({actor:'other',course:'CSE 416',api:g.api});await act(async()=>{f.inbox[2].resolve([request]);f.relationships[2].resolve([relationship]);f.friends[1].resolve([friend])});expect(result.current.friends.data).toEqual([]);await complete(g,0,true);expect(result.current.friends.status).toBe('success')
 })
 
 test('an unrelated friend mutation does not replace loaded lists with global loading indicators',async()=>{
- const f=friendsFixture(),{result}=renderHook(()=>useFriendships(f.api,client,'self','CSE 416','01',['CSE 416'],'Shuai','Mu'));await complete(f,0)
+ const f=friendsFixture(),{result}=renderHook(()=>useFriendships(f.api,client,'self','CSE 416','01','Shuai','Mu'));await complete(f,0)
  act(()=>{void result.current.send('CSE 416','01','Shuai','Mu','new-peer')});expect(result.current.busyIds.has('new-peer')).toBe(true);expect(result.current.inbox.status).toBe('success');expect(result.current.friends.status).toBe('success')
  await act(async()=>f.send.resolve('new-request'));expect(result.current.busyIds.size).toBe(0);expect(result.current.friends.status).toBe('success');await complete(f,1)
 })
@@ -102,14 +102,14 @@ test('realtime relationship deletion invalidates snapshots even when its new rec
  const callbacks:((payload:{new:Record<string,unknown>;old:Record<string,unknown>})=>void)[]=[]
  const channel={on:vi.fn((_event:string,_filter:unknown,callback:typeof callbacks[number])=>{callbacks.push(callback);return channel}),subscribe:vi.fn()}
  const realtime={channel:vi.fn(()=>channel),removeChannel:vi.fn()} as unknown as SupabaseClient
- const f=friendsFixture(),{result}=renderHook(()=>useFriendships(f.api,realtime,'self','CSE 416','01',['CSE 416'],'Shuai','Mu'));await complete(f,0)
+ const f=friendsFixture(),{result}=renderHook(()=>useFriendships(f.api,realtime,'self','CSE 416','01','Shuai','Mu'));await complete(f,0)
  act(()=>window.dispatchEvent(new Event('focus')));act(()=>callbacks[1]({new:{},old:{user_id:'self',friend_id:'peer'}}))
  expect(result.current.friends.data).toEqual([]);expect(result.current.relationshipById.size).toBe(0)
  await complete(f,1);expect(result.current.friends.data).toEqual([]);await complete(f,2,true);expect(result.current.friends).toEqual({status:'success',data:[]})
 })
 
 test('a pre-mutation refresh cannot overwrite a confirmed friend request in the same render batch',async()=>{
- const f=friendsFixture(),{result}=renderHook(()=>useFriendships(f.api,client,'self','CSE 416','01',['CSE 416'],'Shuai','Mu'))
+ const f=friendsFixture(),{result}=renderHook(()=>useFriendships(f.api,client,'self','CSE 416','01','Shuai','Mu'))
  const none:FriendRelationship={student_id:'peer',relationship:'none',request_id:null}
  await act(async()=>{f.inbox[0].resolve([]);f.friends[0].resolve([]);f.relationships[0].resolve([none])})
  act(()=>window.dispatchEvent(new Event('focus')));act(()=>{void result.current.send('CSE 416','01','Shuai','Mu','peer')})

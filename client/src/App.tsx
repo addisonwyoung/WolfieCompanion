@@ -92,7 +92,7 @@ function AccountWorkspace({ client, navigationHost }: { client: SupabaseClient; 
   const verifiedProfessorLastName = selectedCourse?.verificationStatus === 'verified' ? selectedCourse.professorLastName ?? null : null
   const roster = useClassmates(discover, account.status === 'ready' ? account.userId : null, verifiedCourseCode, verifiedCourseSection, verifiedProfessorFirstName, verifiedProfessorLastName)
   const recommendations = useCourseRecommendations(recommend, account.status === 'ready' ? account.userId : null, verifiedCourseCode, verifiedCourseSection, verifiedProfessorFirstName, verifiedProfessorLastName)
-  const friendState = useFriendships(friendsApi, client, account.status === 'ready' ? account.userId : null, selectedCourse?.code ?? null, selectedCourse?.section ?? null, account.courses.map(course => course.code), selectedCourse?.professorFirstName ?? null, selectedCourse?.professorLastName ?? null)
+  const friendState = useFriendships(friendsApi, client, account.status === 'ready' ? account.userId : null, selectedCourse?.code ?? null, selectedCourse?.section ?? null, selectedCourse?.professorFirstName ?? null, selectedCourse?.professorLastName ?? null)
   const [previousStatus, setPreviousStatus] = useState(account.status)
   if (previousStatus !== account.status) { setPreviousStatus(account.status); if (dmTarget) setDmTarget(null); if (peer) setPeer(null); if (friendProfileId) setFriendProfileId(null) }
   async function signIn() {

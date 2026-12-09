@@ -136,7 +136,7 @@ describe('friend API adapter', () => {
     const responses: Record<string, unknown> = {
       friend_request_inbox: incoming,
       course_friend_relationships_by_professor: [{ student_id: 'peer', relationship: 'outgoing_pending', request_id: 'request-1' }],
-      friends_in_course: [{ ...peer, has_shared_avatar: false }],
+      friend_list: [{ ...peer, has_shared_avatar: false }],
       get_discoverable_profile: { ...peer, has_shared_avatar: false },
     }
     const client = { rpc(name: string, args?: Record<string, unknown>) { calls.push({ name, args }); return { abortSignal: async () => ({ data: responses[name], error: null }) } } } as unknown as SupabaseClient
@@ -144,13 +144,41 @@ describe('friend API adapter', () => {
     const signal = new AbortController().signal
     expect(await api.inbox(signal)).toEqual(incoming)
     expect(await api.relationships('CSE 310', '01', 'Ada', 'Lovelace', signal)).toHaveLength(1)
-    expect((await api.friends(['CSE 310'], signal))[0].has_shared_avatar).toBe(false)
+    expect((await api.friends(signal))[0].has_shared_avatar).toBe(false)
     const privateProfile = await api.profile('peer', signal)
     expect(privateProfile).not.toHaveProperty('interests')
     await api.unfriend('peer')
-    expect(calls.map(call => call.name)).toEqual(['friend_request_inbox', 'course_friend_relationships_by_professor', 'friends_in_course', 'get_discoverable_profile', 'unfriend'])
+    expect(calls.map(call => call.name)).toEqual(['friend_request_inbox', 'course_friend_relationships_by_professor', 'friend_list', 'get_discoverable_profile', 'unfriend'])
     expect(calls[1].args).toEqual({ p_course_code: 'CSE 310', p_section: '01', p_professor_first_name: 'Ada', p_professor_last_name: 'Lovelace' })
+    expect(calls[2].args).toBeUndefined()
     expect(calls[4].args).toEqual({ p_student_id: 'peer' })
+  })
+
+  it('keeps friends and Friends search available when the last course is removed', async () => {
+    const student = { ...peer, name: 'Established Friend', has_shared_avatar: false }
+    const api = { inbox: vi.fn(async () => []), relationships: vi.fn(async () => []), friends: vi.fn(async () => [student]) } as unknown as FriendApi
+    const client = {} as SupabaseClient
+    function View({ course }: { course: string | null }) {
+      const state = useFriendships(api, client, 'caller', course, course ? '01' : null, course ? 'Ada' : null, course ? 'Lovelace' : null)
+      return <Friends friends={state.friends} busyIds={state.busyIds} onRetry={state.retry} onViewProfile={vi.fn()} onUnfriend={vi.fn()} api={api} onOpenRequests={vi.fn()} />
+    }
+    const { rerender } = render(<View course="CSE 310" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Friends' }))
+    await screen.findByText('Established Friend')
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search friends' }), { target: { value: 'established' } })
+    rerender(<View course={null} />)
+    expect(screen.getByText('Established Friend')).toBeInTheDocument()
+    expect(api.friends).toHaveBeenCalledTimes(1)
+    rerender(<View course="AMS 210" />)
+    expect(screen.getByText('Established Friend')).toBeInTheDocument()
+    expect(api.friends).toHaveBeenCalledTimes(1)
+  })
+
+  it('loads established friends with no enrolled courses', async () => {
+    const api = { inbox: vi.fn(async () => []), friends: vi.fn(async () => [{ ...peer, has_shared_avatar: false }]) } as unknown as FriendApi
+    const { result } = renderHook(() => useFriendships(api, {} as SupabaseClient, 'caller', null, null))
+    await waitFor(() => expect(result.current.friends.data).toHaveLength(1))
+    expect(api.friends).toHaveBeenCalledWith(expect.any(AbortSignal))
   })
 
   it('updates confirmed actions immediately and refreshes after participant realtime events', async () => {
@@ -172,7 +200,7 @@ describe('friend API adapter', () => {
       unfriend: vi.fn(async () => { currentFriends = [] }),
       picture: vi.fn(async () => new Blob()),
     }
-    const { result } = renderHook(() => useFriendships(api, client, 'caller', 'CSE 310', '01', ['CSE 310'], 'Ada', 'Lovelace'))
+    const { result } = renderHook(() => useFriendships(api, client, 'caller', 'CSE 310', '01', 'Ada', 'Lovelace'))
     await waitFor(() => expect(result.current.inbox.data).toHaveLength(1))
     await act(async () => { await result.current.respond('request-1', 'accept') })
     expect(result.current.inbox.data).toHaveLength(0)
@@ -204,7 +232,7 @@ describe('friend API adapter', () => {
       picture: vi.fn(async () => new Blob()),
     }
     const client = {} as SupabaseClient
-    const { result } = renderHook(() => useFriendships(api, client, 'caller', 'CSE 310', '01', ['CSE 310'], 'Ada', 'Lovelace'))
+    const { result } = renderHook(() => useFriendships(api, client, 'caller', 'CSE 310', '01', 'Ada', 'Lovelace'))
 
     await waitFor(() => expect(result.current.relationships.status).toBe('success'))
     await act(async () => { await result.current.send('CSE 310', '01', 'Ada', 'Lovelace', 'peer') })
